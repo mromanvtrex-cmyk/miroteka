@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Жизнь яблони</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #81ecec 0%, #dfe6e9 100%);
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas { display: block; }
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+            z-index: 100;
+        }
+        .btn {
+            background: #0984e3;
+            border: none;
+            color: white;
+            padding: 9px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: transform 0.1s, background 0.15s;
+        }
+        .btn:hover { background: #0773c5; }
+        .btn:active { transform: scale(0.95); }
+        .btn-water {
+            background: #00cec9;
+            display: none;
+        }
+        .btn-water.urgent {
+            background: #e17055;
+            animation: pulse 0.8s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.07); }
+        }
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .status-badge {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2d3436;
+            background: #f1f2f6;
+            padding: 7px 12px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn btn-water" id="waterBtn" onclick="waterPlant()">🚿 Полить росток</button>
+        <button class="btn" style="background: #636e72;" onclick="resetCycle()">↺ Начать заново</button>
+        <div class="status-badge" id="stageText">Кликните по яблоку на ветке!</div>
+    </div>
+
+    <canvas id="treeCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('treeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Этапы: 'hanging' (висит), 'falling' (падает), 'rotting' (гниёт), 'seed' (семечко), 'growing' (растёт 60с), 'grown' (выросло)
+        let stage = 'hanging';
+        let appleY = 0;
+        let appleVy = 0;
+        let rotProgress = 0;     // от 0 до 1
+        let seedY = 0;
+
+        let growthTime = 0;      // от 0 до 60 секунд
+        const TOTAL_GROW_TIME = 60;
+        let waterTimer = 10;     // каждые 10 секунд нужен полив
+        let isThirsty = false;
+
+        let waterDrops = [];
+        let lastFrameTime = performance.now();
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (stage === 'hanging') appleY = 175;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+        function resetCycle() {
+            stage = 'hanging';
+            appleY = 175;
+            appleVy = 0;
+            rotProgress = 0;
+            growthTime = 0;
+            waterTimer = 10;
+            isThirsty = false;
+            waterDrops = [];
+            document.getElementById('waterBtn').style.display = 'none';
+            document.getElementById('waterBtn').classList.remove('urgent');
+            document.getElementById('stageText').textContent = 'Кликните по яблоку на ветке!';
+        }
+
+        function waterPlant() {
+            if (stage !== 'growing' && stage !== 'grown') return;
+            waterTimer = 10;
+            isThirsty = false;
+            document.getElementById('waterBtn').classList.remove('urgent');
+
+            const cx = canvas.width / 2;
+            const groundY = canvas.height - 90;
+            for (let i = 0; i < 22; i++) {
+                waterDrops.push({
+                    x: cx + (Math.random() - 0.5) * 70,
+                    y: groundY - 120 - Math.random() * 60,
+                    vy: Math.random() * 3 + 3,
+                    r: Math.random() * 3 + 2
+                });
+            }
+        }
+
+        canvas.addEventListener('mousedown', () => {
+            if (stage === 'hanging') {
+                stage = 'falling';
+                document.getElementById('stageText').textContent = 'Яблоко падает...';
+            } else if (stage === 'growing') {
+                waterPlant();
+            }
+        });
+
+        function update(dt) {
+            const groundY = canvas.height - 90;
+
+            if (stage === 'falling') {
+                appleVy += 0.45;
+                appleY += appleVy;
+                if (appleY >= groundY - 18) {
+                    appleY = groundY - 18;
+                    stage = 'rotting';
+                    document.getElementById('stageText').textContent = 'Яблоко упало и постепенно отдаёт семечко земле...';
+                }
+            } else if (stage === 'rotting') {
+                rotProgress += dt * 0.16;
+                if (rotProgress >= 1) {
+                    rotProgress = 1;
+                    stage = 'seed';
+                    seedY = groundY - 6;
+                    document.getElementById('stageText').textContent = 'Семечко погружается в землю...';
+                }
+            } else if (stage === 'seed') {
+                seedY += dt * 14;
+                if (seedY >= groundY + 18) {
+                    stage = 'growing';
+                    document.getElementById('waterBtn').style.display = 'inline-block';
+                }
+            } else if (stage === 'growing') {
+                waterTimer -= dt;
+                if (waterTimer <= 0) {
+                    waterTimer = 0;
+                    isThirsty = true;
+                    document.getElementById('waterBtn').classList.add('urgent');
+                }
+
+                if (!isThirsty) {
+                    growthTime += dt;
+                }
+
+                const secLeft = Math.max(0, Math.ceil(TOTAL_GROW_TIME - growthTime));
+                const waterLeft = Math.ceil(waterTimer);
+
+                if (isThirsty) {
+                    document.getElementById('stageText').textContent = `⚠️ Почва высохла! Полейте росток! (Осталось: ${secLeft} с)`;
+                } else {
+                    document.getElementById('stageText').textContent = `🌱 Рост: ${Math.floor((growthTime / TOTAL_GROW_TIME) * 100)}% | Полив через: ${waterLeft} с`;
+                }
+
+                if (growthTime >= TOTAL_GROW_TIME) {
+                    growthTime = TOTAL_GROW_TIME;
+                    stage = 'grown';
+                    document.getElementById('waterBtn').classList.remove('urgent');
+                    document.getElementById('stageText').textContent = '🌳 Яблоня выросла за 1 минуту! Появились новые плоды!';
+                }
+            }
+
+            for (let i = waterDrops.length - 1; i >= 0; i--) {
+                const d = waterDrops[i];
+                d.y += d.vy;
+                if (d.y >= groundY) waterDrops.splice(i, 1);
+            }
+        }
+
+        function drawApple(x, y, rot) {
+            ctx.save();
+            ctx.translate(x, y);
+            const scaleX = 1 + rot * 0.18;
+            const scaleY = 1 - rot * 0.45;
+            ctx.scale(scaleX, scaleY);
+
+            const r = Math.round(231 - rot * 140);
+            const g = Math.round(76 - rot * 20);
+            const b = Math.round(60 - rot * 25);
+
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.beginPath();
+            ctx.arc(-6, 0, 16, 0, Math.PI * 2);
+            ctx.arc(6, 0, 16, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (rot < 0.8) {
+                ctx.strokeStyle = '#5d4037';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, -14);
+                ctx.lineTo(3, -24);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawGrowingTree(cx, groundY, progress) {
+            const trunkH = 22 + progress * 210;
+            const trunkW = 5 + progress * 28;
+
+            ctx.fillStyle = '#6d4c41';
+            ctx.beginPath();
+            ctx.moveTo(cx - trunkW / 2, groundY);
+            ctx.lineTo(cx - trunkW * 0.25, groundY - trunkH);
+            ctx.lineTo(cx + trunkW * 0.25, groundY - trunkH);
+            ctx.lineTo(cx + trunkW / 2, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            if (progress < 0.35) {
+                ctx.fillStyle = '#2ecc71';
+                ctx.beginPath();
+                ctx.ellipse(cx - 12, groundY - trunkH + 4, 12, 6, -0.4, 0, Math.PI * 2);
+                ctx.ellipse(cx + 12, groundY - trunkH + 4, 12, 6, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (progress >= 0.15) {
+                const crownP = (progress - 0.15) / 0.85;
+                const rMain = 25 + crownP * 95;
+                const topY = groundY - trunkH;
+
+                ctx.fillStyle = isThirsty ? '#a3cb38' : '#27ae60';
+                ctx.beginPath();
+                ctx.arc(cx, topY - rMain * 0.3, rMain, 0, Math.PI * 2);
+                ctx.arc(cx - rMain * 0.65, topY + rMain * 0.1, rMain * 0.75, 0, Math.PI * 2);
+                ctx.arc(cx + rMain * 0.65, topY + rMain * 0.1, rMain * 0.75, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = isThirsty ? '#c4e538' : '#2ecc71';
+                ctx.beginPath();
+                ctx.arc(cx - rMain * 0.2, topY - rMain * 0.45, rMain * 0.65, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (progress >= 0.85) {
+                const appleScale = (progress - 0.85) / 0.15;
+                const topY = groundY - trunkH;
+                const spots = [[-55, -20], [50, -15], [-20, -65], [30, -55], [0, -10]];
+                ctx.fillStyle = '#e74c3c';
+                spots.forEach(([dx, dy]) => {
+                    ctx.beginPath();
+                    ctx.arc(cx + dx, topY + dy, 11 * appleScale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const cx = canvas.width / 2;
+            const groundY = canvas.height - 90;
+
+            if (stage === 'hanging' || stage === 'falling' || stage === 'rotting') {
+                ctx.strokeStyle = '#5d4037';
+                ctx.lineWidth = 14;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 110);
+                ctx.quadraticCurveTo(cx * 0.5, 130, cx + 25, 150);
+                ctx.stroke();
+
+                ctx.fillStyle = '#27ae60';
+                ctx.beginPath();
+                ctx.arc(140, 100, 75, 0, Math.PI * 2);
+                ctx.arc(260, 115, 65, 0, Math.PI * 2);
+                ctx.arc(cx - 20, 125, 55, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.fillStyle = isThirsty ? '#a1887f' : '#5d4037';
+            ctx.fillRect(0, groundY, canvas.width, 90);
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(0, groundY, canvas.width, 12);
+
+            if (stage === 'hanging' || stage === 'falling' || stage === 'rotting') {
+                drawApple(cx, appleY, rotProgress);
+            }
+
+            if (stage === 'rotting' || stage === 'seed') {
+                const sy = stage === 'rotting' ? groundY - 6 : seedY;
+                ctx.fillStyle = '#3e2723';
+                ctx.beginPath();
+                ctx.ellipse(cx, sy, 5, 8, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            if (stage === 'growing' || stage === 'grown') {
+                const progress = growthTime / TOTAL_GROW_TIME;
+                drawGrowingTree(cx, groundY, progress);
+            }
+
+            ctx.fillStyle = '#00cec9';
+            for (let d of waterDrops) {
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function loop(now) {
+            const dt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
+
+            update(dt);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>

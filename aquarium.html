@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аквариум — Подводный мир</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #004e64;
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas { display: block; }
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+        .btn {
+            background: #00a896;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn:hover { background: #028090; }
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .stats {
+            font-size: 13px;
+            font-weight: bold;
+            color: #025060;
+            background: #e0fbfc;
+            padding: 6px 10px;
+            border-radius: 8px;
+        }
+        .hint { font-size: 12px; color: #475569; }
+        footer {
+            position: fixed;
+            bottom: 8px;
+            right: 12px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.75);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" onclick="spawnFish()">🐟 Позвать рыбку</button>
+        <button class="btn" style="background: #f59e0b;" onclick="scatterFood()">🍤 Посыпать корм</button>
+        <div class="stats">Накормлено: <span id="fedCount">0</span></div>
+        <span class="hint">Кликайте по воде, чтобы бросить корм рыбкам</span>
+    </div>
+
+    <canvas id="aquaCanvas"></canvas>
+
+    <footer>Фото рыбок: Diego Delso, Poco a poco (CC BY-SA 4.0)</footer>
+
+    <script>
+        const canvas = document.getElementById('aquaCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const FISH_COUNT = 4;
+        const fishImages = [];
+        for (let i = 1; i <= FISH_COUNT; i++) {
+            const img = new Image();
+            img.src = `fish${i}.png`;
+            // Для 2-й рыбки ставим отметку, что на картинке она смотрит влево
+            fishImages.push({ img: img, facesLeft: i === 2 });
+        }
+
+        let fishes = [];
+        let foods = [];
+        let bubbles = [];
+        let seaweeds = [];
+        let fedTotal = 0;
+        let time = 0;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initSeaweeds();
+        }
+        window.addEventListener('resize', resize);
+
+        function initSeaweeds() {
+            seaweeds = [];
+            const count = Math.floor(canvas.width / 70);
+            for (let i = 0; i < count; i++) {
+                seaweeds.push({
+                    x: i * 70 + Math.random() * 40,
+                    height: Math.random() * 110 + 70,
+                    segments: 6,
+                    phase: Math.random() * Math.PI * 2,
+                    color: Math.random() > 0.5 ? '#10b981' : '#059669'
+                });
+            }
+        }
+
+        function spawnFish() {
+            const fromLeft = Math.random() < 0.5;
+            const fishData = fishImages[Math.floor(Math.random() * fishImages.length)];
+            const baseSize = Math.random() * 45 + 80;
+
+            fishes.push({
+                img: fishData.img,
+                facesLeft: fishData.facesLeft,
+                x: fromLeft ? -120 : canvas.width + 120,
+                y: Math.random() * (canvas.height - 220) + 90,
+                vx: fromLeft ? (Math.random() * 1.2 + 1) : -(Math.random() * 1.2 + 1),
+                vy: 0,
+                size: baseSize,
+                eaten: 0,
+                maxHunger: Math.floor(Math.random() * 3) + 2,
+                leaving: false,
+                wobble: Math.random() * 10
+            });
+        }
+
+        function addFood(x, y) {
+            for (let i = 0; i < 4; i++) {
+                foods.push({
+                    x: x + (Math.random() - 0.5) * 24,
+                    y: y + (Math.random() - 0.5) * 14,
+                    vy: Math.random() * 0.6 + 0.5,
+                    sway: Math.random() * 10,
+                    size: Math.random() * 2.5 + 3.5
+                });
+            }
+        }
+
+        function scatterFood() {
+            for (let i = 0; i < 5; i++) {
+                addFood(Math.random() * (canvas.width - 200) + 100, 90);
+            }
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            addFood(e.clientX, e.clientY);
+            for (let i = 0; i < 3; i++) {
+                bubbles.push({
+                    x: e.clientX + (Math.random() - 0.5) * 20,
+                    y: e.clientY,
+                    r: Math.random() * 4 + 2,
+                    vy: -(Math.random() * 1.5 + 1)
+                });
+            }
+        });
+
+        function update() {
+            time += 0.03;
+
+            if (fishes.length < 5 && Math.random() < 0.02) {
+                spawnFish();
+            }
+
+            if (Math.random() < 0.08) {
+                bubbles.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height - 40,
+                    r: Math.random() * 4 + 1.5,
+                    vy: -(Math.random() * 1.2 + 0.8)
+                });
+            }
+
+            for (let i = bubbles.length - 1; i >= 0; i--) {
+                const b = bubbles[i];
+                b.y += b.vy;
+                b.x += Math.sin(time * 2 + b.y * 0.03) * 0.5;
+                if (b.y < -10) bubbles.splice(i, 1);
+            }
+
+            for (let i = foods.length - 1; i >= 0; i--) {
+                const f = foods[i];
+                f.sway += 0.05;
+                f.y += f.vy;
+                f.x += Math.sin(f.sway) * 0.4;
+                if (f.y > canvas.height - 42) {
+                    foods.splice(i, 1);
+                }
+            }
+
+            for (let i = fishes.length - 1; i >= 0; i--) {
+                const fish = fishes[i];
+                fish.wobble += 0.08;
+
+                let targetFood = null;
+                let minDist = 450;
+
+                if (!fish.leaving && foods.length > 0) {
+                    for (let f of foods) {
+                        const d = Math.hypot(f.x - fish.x, f.y - fish.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            targetFood = f;
+                        }
+                    }
+                }
+
+                if (targetFood) {
+                    const angle = Math.atan2(targetFood.y - fish.y, targetFood.x - fish.x);
+                    fish.vx += (Math.cos(angle) * 2.8 - fish.vx) * 0.06;
+                    fish.vy += (Math.sin(angle) * 2.8 - fish.vy) * 0.06;
+
+                    if (minDist < fish.size * 0.42) {
+                        const foodIdx = foods.indexOf(targetFood);
+                        if (foodIdx !== -1) foods.splice(foodIdx, 1);
+
+                        fish.eaten++;
+                        fish.size = Math.min(155, fish.size + 5);
+                        fedTotal++;
+                        document.getElementById('fedCount').textContent = fedTotal;
+
+                        bubbles.push({ x: fish.x, y: fish.y - 10, r: 4, vy: -1.5 });
+
+                        if (fish.eaten >= fish.maxHunger) {
+                            fish.leaving = true;
+                            fish.vx = fish.vx >= 0 ? 2.2 : -2.2;
+                        }
+                    }
+                } else {
+                    fish.vy += (Math.sin(fish.wobble * 0.5) * 0.4 - fish.vy) * 0.05;
+
+                    if (!fish.leaving) {
+                        if (fish.x < 90 && fish.vx < 0) fish.vx = Math.abs(fish.vx);
+                        if (fish.x > canvas.width - 90 && fish.vx > 0) fish.vx = -Math.abs(fish.vx);
+                    }
+                }
+
+                fish.x += fish.vx;
+                fish.y += fish.vy;
+
+                if (fish.leaving && (fish.x < -160 || fish.x > canvas.width + 160)) {
+                    fishes.splice(i, 1);
+                }
+            }
+        }
+
+        function draw() {
+            const waterGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            waterGrad.addColorStop(0, '#00b4d8');
+            waterGrad.addColorStop(0.5, '#0077b6');
+            waterGrad.addColorStop(1, '#03045e');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            for (let i = 0; i < 5; i++) {
+                const rayX = canvas.width * (0.15 + i * 0.18) + Math.sin(time * 0.4 + i) * 30;
+                const rayGrad = ctx.createLinearGradient(rayX, 0, rayX + 60, canvas.height * 0.8);
+                rayGrad.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+                rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = rayGrad;
+                ctx.beginPath();
+                ctx.moveTo(rayX - 30, 0);
+                ctx.lineTo(rayX + 40, 0);
+                ctx.lineTo(rayX + 140, canvas.height * 0.8);
+                ctx.lineTo(rayX - 90, canvas.height * 0.8);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#e9c46a';
+            ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+
+            for (let sw of seaweeds) {
+                ctx.strokeStyle = sw.color;
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(sw.x, canvas.height - 35);
+                for (let s = 1; s <= sw.segments; s++) {
+                    const sy = (canvas.height - 35) - (sw.height / sw.segments) * s;
+                    const sx = sw.x + Math.sin(time * 1.5 + sw.phase + s * 0.6) * (s * 3.5);
+                    ctx.lineTo(sx, sy);
+                }
+                ctx.stroke();
+            }
+
+            for (let f of foods) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            for (let fish of fishes) {
+                if (!fish.img || !fish.img.complete || !fish.img.naturalWidth) continue;
+
+                ctx.save();
+                ctx.translate(fish.x, fish.y);
+
+                // Правильный разворот для 2-й рыбки и всех остальных
+                const needFlip = fish.facesLeft ? (fish.vx > 0) : (fish.vx < 0);
+                if (needFlip) {
+                    ctx.scale(-1, 1);
+                }
+
+                ctx.rotate(Math.sin(fish.wobble) * 0.06);
+
+                let w = fish.size;
+                let h = fish.size * (fish.img.naturalHeight / fish.img.naturalWidth);
+                ctx.drawImage(fish.img, -w / 2, -h / 2, w, h);
+                ctx.restore();
+            }
+
+            for (let b of bubbles) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        resize();
+        for (let i = 0; i < 4; i++) spawnFish();
+        loop();
+    </script>
+</body>
+</html>
