@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дождь за окном</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0f172a;
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+            z-index: 100;
+        }
+        .btn {
+            background: #3b82f6;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn:hover { background: #2563eb; }
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .hint { font-size: 12px; color: #475569; }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" id="intensityBtn" onclick="toggleRain()">🌧️ Ливень: Средний</button>
+        <button class="btn" style="background: #64748b;" onclick="fogUpGlass()">🌫️ Запотеть окно</button>
+        <button class="btn" style="background: #0d9488;" id="soundBtn" onclick="toggleSound()">🔇 Звук дождя</button>
+        <span class="hint">Водите мышкой по стеклу, чтобы протирать его и рисовать пальцем</span>
+    </div>
+
+    <canvas id="bgCanvas"></canvas>
+    <canvas id="glassCanvas"></canvas>
+
+    <script>
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const glassCanvas = document.getElementById('glassCanvas');
+        const glassCtx = glassCanvas.getContext('2d');
+
+        const fogCanvas = document.createElement('canvas');
+        const fogCtx = fogCanvas.getContext('2d');
+
+        let drops = [];
+        let cityLights = [];
+        let bgRain = [];
+        const rainLevels = [
+            { name: 'Морось', spawnRate: 0.25, speedMult: 0.7 },
+            { name: 'Средний', spawnRate: 0.65, speedMult: 1.0 },
+            { name: 'Шторм', spawnRate: 1.5, speedMult: 1.45 }
+        ];
+        let rainLevelIdx = 1;
+
+        let isWiping = false;
+        let lastX = 0, lastY = 0;
+
+        function resize() {
+            bgCanvas.width = glassCanvas.width = fogCanvas.width = window.innerWidth;
+            bgCanvas.height = glassCanvas.height = fogCanvas.height = window.innerHeight;
+            initCity();
+            fogUpGlass();
+        }
+        window.addEventListener('resize', resize);
+
+        function initCity() {
+            cityLights = [];
+            const colors = ['rgba(255, 200, 100, 0.35)', 'rgba(255, 130, 80, 0.3)', 'rgba(100, 200, 255, 0.25)', 'rgba(255, 240, 180, 0.4)'];
+            for (let i = 0; i < 45; i++) {
+                cityLights.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: bgCanvas.height * 0.25 + Math.random() * (bgCanvas.height * 0.7),
+                    r: Math.random() * 45 + 15,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    pulse: Math.random() * Math.PI * 2
+                });
+            }
+            bgRain = [];
+            for (let i = 0; i < 120; i++) {
+                bgRain.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    len: Math.random() * 18 + 10,
+                    speed: Math.random() * 8 + 10
+                });
+            }
+        }
+
+        function fogUpGlass() {
+            fogCtx.globalCompositeOperation = 'source-over';
+            fogCtx.fillStyle = 'rgba(200, 220, 235, 0.15)';
+            fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+        }
+
+        function wipeFog(x, y, radius) {
+            fogCtx.save();
+            fogCtx.globalCompositeOperation = 'destination-out';
+            const grad = fogCtx.createRadialGradient(x, y, radius * 0.2, x, y, radius);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            fogCtx.fillStyle = grad;
+            fogCtx.beginPath();
+            fogCtx.arc(x, y, radius, 0, Math.PI * 2);
+            fogCtx.fill();
+            fogCtx.restore();
+        }
+        glassCanvas.addEventListener('mousedown', (e) => {
+            isWiping = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            wipeFog(lastX, lastY, 32);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isWiping) return;
+            const dist = Math.hypot(e.clientX - lastX, e.clientY - lastY);
+            const steps = Math.max(1, Math.floor(dist / 6));
+            for (let i = 0; i <= steps; i++) {
+                const ix = lastX + (e.clientX - lastX) * (i / steps);
+                const iy = lastY + (e.clientY - lastY) * (i / steps);
+                wipeFog(ix, iy, 32);
+            }
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => { isWiping = false; });
+
+        function toggleRain() {
+            rainLevelIdx = (rainLevelIdx + 1) % rainLevels.length;
+            document.getElementById('intensityBtn').textContent = '🌧️ Ливень: ' + rainLevels[rainLevelIdx].name;
+        }
+
+        let audioCtx = null;
+        let soundPlaying = false;
+        let noiseNode = null;
+
+        function toggleSound() {
+            const btn = document.getElementById('soundBtn');
+            if (!soundPlaying) {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const bufferSize = audioCtx.sampleRate * 2;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    let lastOut = 0;
+                    for (let i = 0; i < bufferSize; i++) {
+                        const white = Math.random() * 2 - 1;
+                        data[i] = (lastOut + (0.04 * white)) / 1.04;
+                        lastOut = data[i];
+                        data[i] *= 0.25;
+                    }
+                    noiseNode = audioCtx.createBufferSource();
+                    noiseNode.buffer = buffer;
+                    noiseNode.loop = true;
+
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 900;
+
+                    noiseNode.connect(filter);
+                    filter.connect(audioCtx.destination);
+                    noiseNode.start();
+                } else {
+                    audioCtx.resume();
+                }
+                soundPlaying = true;
+                btn.textContent = '🔊 Звук дождя';
+            } else {
+                audioCtx.suspend();
+                soundPlaying = false;
+                btn.textContent = '🔇 Звук дождя';
+            }
+        }
+
+        function spawnDrop() {
+            drops.push({
+                x: Math.random() * glassCanvas.width,
+                y: Math.random() * (glassCanvas.height * 0.85),
+                r: Math.random() * 3.5 + 2,
+                vy: 0,
+                wobble: Math.random() * 10
+            });
+        }
+
+        function updateAndDraw() {
+            const level = rainLevels[rainLevelIdx];
+
+            const skyGrad = bgCtx.createLinearGradient(0, 0, 0, bgCanvas.height);
+            skyGrad.addColorStop(0, '#090d16');
+            skyGrad.addColorStop(1, '#1e293b');
+            bgCtx.fillStyle = skyGrad;
+            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+
+            for (let l of cityLights) {
+                l.pulse += 0.02;
+                const radius = l.r + Math.sin(l.pulse) * 3;
+                const g = bgCtx.createRadialGradient(l.x, l.y, 1, l.x, l.y, radius);
+                g.addColorStop(0, l.color);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                bgCtx.fillStyle = g;
+                bgCtx.beginPath();
+                bgCtx.arc(l.x, l.y, radius, 0, Math.PI * 2);
+                bgCtx.fill();
+            }
+
+            bgCtx.strokeStyle = 'rgba(180, 210, 255, 0.18)';
+            bgCtx.lineWidth = 1.2;
+            for (let r of bgRain) {
+                r.y += r.speed * level.speedMult;
+                r.x -= 1.5;
+                if (r.y > bgCanvas.height) { r.y = -20; r.x = Math.random() * bgCanvas.width; }
+                bgCtx.beginPath();
+                bgCtx.moveTo(r.x, r.y);
+                bgCtx.lineTo(r.x - 2, r.y + r.len);
+                bgCtx.stroke();
+            }
+
+            glassCtx.clearRect(0, 0, glassCanvas.width, glassCanvas.height);
+
+            if (Math.random() < 0.04) {
+                fogCtx.globalCompositeOperation = 'source-over';
+                fogCtx.fillStyle = 'rgba(200, 220, 235, 0.015)';
+                fogCtx.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
+            }
+
+            glassCtx.drawImage(fogCanvas, 0, 0);
+
+            if (Math.random() < level.spawnRate && drops.length < 180) {
+                spawnDrop();
+            }
+
+            for (let i = drops.length - 1; i >= 0; i--) {
+                const d = drops[i];
+                d.wobble += 0.08;
+
+                if (d.r > 4.2) {
+                    d.vy = Math.min(4.5 * level.speedMult, d.vy + 0.08);
+                    d.y += d.vy;
+                    d.x += Math.sin(d.wobble) * 0.35;
+                    wipeFog(d.x, d.y, d.r * 1.35);
+                    if (Math.random() < 0.05 && d.r > 2.5) d.r -= 0.15;
+                } else {
+                    d.r += 0.012 * level.speedMult;
+                }
+
+                for (let j = i - 1; j >= 0; j--) {
+                    const other = drops[j];
+                    const dist = Math.hypot(d.x - other.x, d.y - other.y);
+                    if (dist < d.r + other.r) {
+                        d.r = Math.min(8.5, Math.hypot(d.r, other.r));
+                        drops.splice(j, 1);
+                        i--;
+                        break;
+                    }
+                }
+
+                glassCtx.save();
+                glassCtx.beginPath();
+                glassCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                glassCtx.fillStyle = 'rgba(220, 240, 255, 0.25)';
+                glassCtx.fill();
+                glassCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+                glassCtx.lineWidth = 0.8;
+                glassCtx.stroke();
+
+                glassCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                glassCtx.beginPath();
+                glassCtx.arc(d.x - d.r * 0.3, d.y - d.r * 0.3, d.r * 0.28, 0, Math.PI * 2);
+                glassCtx.fill();
+                glassCtx.restore();
+
+                if (d.y - d.r > glassCanvas.height) {
+                    drops.splice(i, 1);
+                }
+            }
+
+            glassCtx.strokeStyle = '#1e293b';
+            glassCtx.lineWidth = 28;
+            glassCtx.strokeRect(0, 0, glassCanvas.width, glassCanvas.height);
+
+            requestAnimationFrame(updateAndDraw);
+        }
+
+        resize();
+        updateAndDraw();
+    </script>
+</body>
+</html>

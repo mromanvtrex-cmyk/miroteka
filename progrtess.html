@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График прогресса — 5 столбиков</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .btn {
+            background: #6c5ce7;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            transition: background 0.15s;
+        }
+
+        .btn:hover {
+            background: #5b4bc4;
+        }
+
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #636e72;
+        }
+
+        /* Панель быстрого редактирования значений и названий внизу */
+        .controls-bar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 20px;
+            border-radius: 16px;
+            display: flex;
+            gap: 18px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+            z-index: 100;
+        }
+
+        .col-control {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .col-control input {
+            width: 78px;
+            text-align: center;
+            border: 1px solid #dfe6e9;
+            border-radius: 6px;
+            padding: 4px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #2d3436;
+        }
+
+        .mini-btns {
+            display: flex;
+            gap: 6px;
+        }
+
+        .mini-btn {
+            width: 28px;
+            height: 26px;
+            border: none;
+            border-radius: 6px;
+            background: #dfe6e9;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        .mini-btn:hover {
+            background: #b2bec3;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" onclick="randomizeBars()">🎲 Случайный рост</button>
+        <button class="btn" style="background: #00b894;" onclick="levelUpBars()">📈 Лесенка вверх</button>
+        <button class="btn" style="background: #e17055;" onclick="changeTheme()">🎨 Цвет столбиков</button>
+        <span class="hint">Тяните верхушку любого столбика мышкой вверх/вниз или меняйте кнопками снизу</span>
+    </div>
+
+    <canvas id="chartCanvas"></canvas>
+
+    <div class="controls-bar" id="controlsBar"></div>
+
+    <script>
+        const canvas = document.getElementById('chartCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 5 настраиваемых столбиков
+        let bars = [
+            { label: 'Этап 1', value: 25, displayValue: 25 },
+            { label: 'Этап 2', value: 45, displayValue: 45 },
+            { label: 'Этап 3', value: 40, displayValue: 40 },
+            { label: 'Этап 4', value: 70, displayValue: 70 },
+            { label: 'Этап 5', value: 90, displayValue: 90 }
+        ];
+
+        const themes = [
+            { top: '#74b9ff', bottom: '#0984e3' }, // Синий
+            { top: '#55efc4', bottom: '#00b894' }, // Изумрудный
+            { top: '#a29bfe', bottom: '#6c5ce7' }, // Фиолетовый
+            { top: '#ffeaa7', bottom: '#fdcb6e' }  // Золотой
+        ];
+        let themeIndex = 0;
+
+        let draggedIndex = -1;
+        let barRects = []; // Координаты столбиков для захвата мышкой
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+        function buildControls() {
+            const container = document.getElementById('controlsBar');
+            container.innerHTML = '';
+
+            bars.forEach((bar, i) => {
+                const div = document.createElement('div');
+                div.className = 'col-control';
+                div.innerHTML = `
+                    <input type="text" value="${bar.label}" onchange="updateLabel(${i}, this.value)">
+                    <div class="mini-btns">
+                        <button class="mini-btn" onclick="changeValue(${i}, -10)">−</button>
+                        <button class="mini-btn" onclick="changeValue(${i}, 10)">+</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateLabel(index, text) {
+            bars[index].label = text || `Этап ${index + 1}`;
+        }
+
+        function changeValue(index, delta) {
+            bars[index].value = Math.max(5, Math.min(100, bars[index].value + delta));
+        }
+
+        function randomizeBars() {
+            bars.forEach(b => {
+                b.value = Math.floor(Math.random() * 85) + 10;
+            });
+        }
+
+        function levelUpBars() {
+            bars.forEach((b, i) => {
+                b.value = 20 + i * 18;
+            });
+        }
+
+        function changeTheme() {
+            themeIndex = (themeIndex + 1) % themes.length;
+        }
+
+        // Захват столбика мышкой для перетаскивания вверх/вниз
+        canvas.addEventListener('mousedown', (e) => {
+            const mx = e.clientX;
+            const my = e.clientY;
+
+            for (let i = 0; i < barRects.length; i++) {
+                const r = barRects[i];
+                // Можно схватить сам столбик или область прямо над ним
+                if (mx >= r.x - 10 && mx <= r.x + r.w + 10 && my >= r.topLimit - 30 && my <= r.baseY) {
+                    draggedIndex = i;
+                    updateBarFromMouse(my);
+                    break;
+                }
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (draggedIndex !== -1) {
+                updateBarFromMouse(e.clientY);
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            draggedIndex = -1;
+        });
+
+        function updateBarFromMouse(mouseY) {
+            const r = barRects[draggedIndex];
+            const ratio = (r.baseY - mouseY) / r.maxHeight;
+            bars[draggedIndex].value = Math.round(Math.max(5, Math.min(100, ratio * 100)));
+        }
+
+        function drawChart() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const baseY = canvas.height - 145;
+            const maxHeight = Math.min(360, canvas.height - 280);
+            const barWidth = Math.min(95, (canvas.width - 200) / 7);
+            const gap = barWidth * 0.55;
+            const totalWidth = bars.length * barWidth + (bars.length - 1) * gap;
+            const startX = (canvas.width - totalWidth) / 2;
+
+            // Горизонтальная сетка процентов на фоне
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.fillStyle = '#636e72';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'right';
+
+            for (let p = 0; p <= 100; p += 25) {
+                const y = baseY - (p / 100) * maxHeight;
+                ctx.beginPath();
+                ctx.moveTo(startX - 35, y);
+                ctx.lineTo(startX + totalWidth + 35, y);
+                ctx.stroke();
+                ctx.fillText(p + '%', startX - 42, y + 4);
+            }
+
+            const theme = themes[themeIndex];
+            barRects = [];
+            const arrowPoints = [];
+
+            // Рисуем 5 столбиков
+            bars.forEach((bar, i) => {
+                // Плавная анимация высоты столбика
+                bar.displayValue += (bar.value - bar.displayValue) * 0.15;
+
+                const h = (bar.displayValue / 100) * maxHeight;
+                const x = startX + i * (barWidth + gap);
+                const y = baseY - h;
+
+                barRects.push({ x, w: barWidth, baseY, maxHeight, topLimit: baseY - maxHeight });
+                arrowPoints.push({ x: x + barWidth / 2, y: y - 24 });
+
+                // Тень столбика
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.beginPath();
+                ctx.roundRect(x + 5, y + 5, barWidth, h, [10, 10, 0, 0]);
+                ctx.fill();
+
+                // Сам столбик с градиентом
+                const grad = ctx.createLinearGradient(0, y, 0, baseY);
+                grad.addColorStop(0, theme.top);
+                grad.addColorStop(1, theme.bottom);
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(x, y, barWidth, h, [10, 10, 0, 0]);
+                ctx.fill();
+
+                // Белая ручка сверху для перетаскивания
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.beginPath();
+                ctx.roundRect(x + barWidth * 0.3, y + 8, barWidth * 0.4, 4, 2);
+                ctx.fill();
+
+                // Процент внутри/над столбиком
+                ctx.fillStyle = '#2d3436';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(Math.round(bar.displayValue) + '%', x + barWidth / 2, baseY + 24);
+            });
+
+            // Рисуем линию-стрелку, повторяющую вершины столбиков
+            if (arrowPoints.length >= 2) {
+                const isGrowing = bars[bars.length - 1].displayValue >= bars[0].displayValue;
+                const arrowColor = isGrowing ? '#00b894' : '#d63031';
+
+                ctx.save();
+                ctx.strokeStyle = arrowColor;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Плавная кривая через центры всех столбиков
+                ctx.beginPath();
+                ctx.moveTo(arrowPoints[0].x, arrowPoints[0].y);
+                for (let i = 0; i < arrowPoints.length - 1; i++) {
+                    const curr = arrowPoints[i];
+                    const next = arrowPoints[i + 1];
+                    const midX = (curr.x + next.x) / 2;
+                    const midY = (curr.y + next.y) / 2;
+                    ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+                }
+                const last = arrowPoints[arrowPoints.length - 1];
+                const prev = arrowPoints[arrowPoints.length - 2];
+                ctx.lineTo(last.x, last.y);
+                ctx.stroke();
+
+                // Точки на каждом столбике вдоль стрелки
+                ctx.fillStyle = '#ffffff';
+                arrowPoints.forEach((pt, idx) => {
+                    if (idx < arrowPoints.length - 1) {
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+                });
+
+                // Наконечник стрелки на последнем столбике (поворачивается по направлению роста/падения)
+                const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+                const headLen = 16;
+
+                ctx.fillStyle = arrowColor;
+                ctx.beginPath();
+                ctx.moveTo(last.x + Math.cos(angle) * 8, last.y + Math.sin(angle) * 8);
+                ctx.lineTo(
+                    last.x - headLen * Math.cos(angle - Math.PI / 6),
+                    last.y - headLen * Math.sin(angle - Math.PI / 6)
+                );
+                ctx.lineTo(
+                    last.x - headLen * Math.cos(angle + Math.PI / 6),
+                    last.y - headLen * Math.sin(angle + Math.PI / 6)
+                );
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(drawChart);
+        }
+
+        buildControls();
+        drawChart();
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Оригами — Кораблик</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #f3e5d8 0%, #d7bfa8 100%);
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            z-index: 100;
+        }
+
+        .btn {
+            background: #00b894;
+            border: none;
+            color: white;
+            padding: 9px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 15px;
+            transition: background 0.15s;
+        }
+
+        .btn:hover {
+            background: #00a884;
+        }
+
+        .btn-reset {
+            background: #636e72;
+            padding: 9px 14px;
+            font-size: 14px;
+        }
+
+        .btn-reset:hover {
+            background: #2d3436;
+        }
+
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+
+        .step-badge {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2d3436;
+            background: #dfe6e9;
+            padding: 7px 12px;
+            border-radius: 8px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #636e72;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" id="foldBtn" onclick="nextStep()">Сложить шаг →</button>
+        <button class="btn btn-reset" onclick="resetOrigami()">Сначала</button>
+        <span class="step-badge" id="stepInfo">Шаг 1 / 12</span>
+        <span class="hint">Нажимайте кнопку или кликайте прямо по листу</span>
+    </div>
+
+    <canvas id="origamiCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('origamiCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const TOTAL_IMAGES = 12; // У нас 12 картинок: Boat 1.png ... Boat 12.png
+        let currentStep = 1;     // Начинаем с Boat 1.png
+        let isSailing = false;   // Станет true после 12-го шага
+
+        let animProgress = 1;
+        let sailTime = 0;
+        let boatXOffset = 0;
+        let boatSpeed = 1.8;
+
+        // Загружаем все 12 фотографий
+        const boatImages = [];
+        for (let i = 1; i <= TOTAL_IMAGES; i++) {
+            const img = new Image();
+            img.src = `Boat ${i}.png`; // Точное имя файла с пробелом
+            boatImages.push(img);
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+        function nextStep() {
+            if (currentStep < TOTAL_IMAGES) {
+                currentStep++;
+                animProgress = 0;
+                updateUI();
+            } else if (!isSailing) {
+                // После 12-й картинки запускаем кораблик в плавание!
+                isSailing = true;
+                boatXOffset = 0;
+                boatSpeed = 2.2;
+                updateUI();
+            } else {
+                // Если уже плывёт — подгоняем ветерком при клике
+                boatSpeed += 1.5;
+            }
+        }
+
+        function resetOrigami() {
+            currentStep = 1;
+            isSailing = false;
+            animProgress = 1;
+            sailTime = 0;
+            boatXOffset = 0;
+            boatSpeed = 1.8;
+            updateUI();
+        }
+
+        function updateUI() {
+            const info = document.getElementById('stepInfo');
+            const btn = document.getElementById('foldBtn');
+
+            if (currentStep < TOTAL_IMAGES) {
+                info.textContent = `Шаг ${currentStep} / ${TOTAL_IMAGES}`;
+                btn.textContent = 'Сложить шаг →';
+            } else if (!isSailing) {
+                info.textContent = `Шаг 12 / 12 — Готово!`;
+                btn.textContent = 'Отправить в плавание ⛵';
+            } else {
+                info.textContent = 'Кораблик уплывает ✨';
+                btn.textContent = 'Подуть ветерком 💨';
+            }
+        }
+
+        canvas.addEventListener('mousedown', () => {
+            nextStep();
+        });
+
+        function drawImageKeepRatio(img, cx, cy, maxSize) {
+            if (!img || !img.complete || !img.naturalWidth) return;
+
+            let w = maxSize;
+            let h = maxSize;
+            if (img.naturalWidth > img.naturalHeight) {
+                h = maxSize * (img.naturalHeight / img.naturalWidth);
+            } else {
+                w = maxSize * (img.naturalWidth / img.naturalHeight);
+            }
+
+            ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const img = boatImages[currentStep - 1];
+
+            if (animProgress < 1) {
+                animProgress = Math.min(1, animProgress + 0.1);
+            }
+
+            if (!isSailing) {
+                // Показываем текущий этап складывания (Boat 1 ... Boat 12) по центру стола
+                ctx.save();
+                const scale = 0.94 + animProgress * 0.06;
+                ctx.translate(cx, cy + 15);
+                ctx.scale(scale, scale);
+
+                // Мягкая тень под бумагой
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+                ctx.beginPath();
+                ctx.ellipse(0, 130, 140, 22, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawImageKeepRatio(img, 0, 0, 360);
+                ctx.restore();
+            } else {
+                // Финал: появляется вода, и готовый Boat 12.png уплывает вправо за экран
+                sailTime += 0.04;
+                boatXOffset += boatSpeed;
+                boatSpeed = Math.max(1.8, boatSpeed * 0.98); // Плавное затухание ускорения от ветра
+
+                const waterY = cy + 60;
+                const boatX = cx + boatXOffset;
+                const boatY = waterY - 25 + Math.sin(sailTime * 2) * 6;
+                const rockAngle = Math.cos(sailTime * 2) * 0.08;
+
+                // Вода на нижней части экрана
+                const waterGrad = ctx.createLinearGradient(0, waterY, 0, canvas.height);
+                waterGrad.addColorStop(0, 'rgba(52, 172, 224, 0.8)');
+                waterGrad.addColorStop(1, 'rgba(34, 112, 147, 0.95)');
+                ctx.fillStyle = waterGrad;
+                ctx.fillRect(0, waterY, canvas.width, canvas.height - waterY);
+
+                // Твой готовый бумажный кораблик (Boat 12.png) качается и плывёт вправо
+                ctx.save();
+                ctx.translate(boatX, boatY);
+                ctx.rotate(rockAngle);
+                drawImageKeepRatio(boatImages[TOTAL_IMAGES - 1], 0, 0, 260);
+                ctx.restore();
+
+                // Передние волны поверх нижнего края кораблика
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                for (let x = 0; x <= canvas.width; x += 20) {
+                    const wy = waterY + 14 + Math.sin(x * 0.03 + sailTime * 2.5) * 4;
+                    if (x === 0) ctx.moveTo(x, wy);
+                    else ctx.lineTo(x, wy);
+                }
+                ctx.stroke();
+
+                // Если кораблик полностью уплыл за правый край — предлагаем запустить снова
+                if (boatX - 160 > canvas.width) {
+                    document.getElementById('stepInfo').textContent = 'Кораблик уплыл в дальние края! 🌊';
+                    document.getElementById('foldBtn').textContent = 'Сложить заново ↺';
+                    document.getElementById('foldBtn').onclick = () => {
+                        document.getElementById('foldBtn').onclick = nextStep;
+                        resetOrigami();
+                    };
+                }
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        draw();
+    </script>
+
+</body>
+</html>
