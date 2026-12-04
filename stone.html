@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Речные камни и баланс</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #a8edea 0%, #fed6e3 100%);
+            font-family: sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            z-index: 100;
+        }
+
+        .btn {
+            background: #2e86de;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background: #227093;
+        }
+
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+
+        .stats {
+            font-size: 14px;
+            font-weight: bold;
+            color: #2f3640;
+            background: #f1f2f6;
+            padding: 6px 12px;
+            border-radius: 8px;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #555;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" onclick="spawnStone()">+ Новый камень</button>
+        <button class="btn" style="background: #ee5253;" onclick="resetGame()">Сбросить</button>
+        <div class="stats">Башня: <span id="currentCount">0</span> | Рекорд: <span id="bestCount">0</span></div>
+        <span class="hint">Берите камни мышкой и ставьте друг на друга на острове</span>
+    </div>
+
+    <canvas id="stoneCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('stoneCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let stones = [];
+        let splashes = [];
+        let draggedStone = null;
+        let dragOffsetX = 0, dragOffsetY = 0;
+        let waterTime = 0;
+        let bestScore = 0;
+
+        let island = { x: 0, y: 0, w: 380, h: 90 };
+
+        // Природные оттенки речных камней
+        const stonePalettes = [
+            { main: '#7f8c8d', light: '#95a5a6', dark: '#566573' }, // Речной серый гранит
+            { main: '#5d6d7e', light: '#85929e', dark: '#34495e' }, // Мокрый тёмный сланец
+            { main: '#a68a64', light: '#c2a887', dark: '#7f6747' }, // Тёплый песчаник
+            { main: '#8d877c', light: '#b0aa9e', dark: '#635e55' }, // Гладкий булыжник
+            { main: '#6e665f', light: '#918880', dark: '#4a443f' }  // Тёмный базальт
+        ];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            island.x = canvas.width / 2;
+            island.y = canvas.height - 95;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+
+        function spawnStone() {
+            const palette = stonePalettes[Math.floor(Math.random() * stonePalettes.length)];
+            // Крупные речные валуны
+            const w = Math.floor(Math.random() * 110) + 110; // ширина 110–220px
+            const h = Math.floor(Math.random() * 35) + 38;   // высота 38–73px
+            const skew = (Math.random() - 0.5) * 12;
+
+            stones.push({
+                x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+                y: 110,
+                vx: 0,
+                vy: 0,
+                w: w,
+                h: h,
+                skew: skew,
+                angle: 0,
+                vAngle: 0,
+                palette: palette,
+                resting: false,
+                inWater: false
+            });
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            const mx = e.clientX;
+            const my = e.clientY;
+
+            for (let i = stones.length - 1; i >= 0; i--) {
+                const s = stones[i];
+                if (Math.abs(mx - s.x) <= s.w * 0.55 && Math.abs(my - s.y) <= s.h * 0.65) {
+                    draggedStone = s;
+                    dragOffsetX = mx - s.x;
+                    dragOffsetY = my - s.y;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.vAngle = 0;
+                    s.angle = 0;
+                    s.resting = false;
+                    s.inWater = false;
+
+                    stones.splice(i, 1);
+                    stones.push(s);
+                    break;
+                }
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!draggedStone) return;
+            draggedStone.x = e.clientX - dragOffsetX;
+            draggedStone.y = e.clientY - dragOffsetY;
+        });
+
+        window.addEventListener('mouseup', () => {
+            draggedStone = null;
+        });
+
+        function createSplash(x, y) {
+            for (let i = 0; i < 18; i++) {
+                splashes.push({
+                    x: x + (Math.random() - 0.5) * 40,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: -Math.random() * 7 - 2,
+                    size: Math.random() * 4 + 2,
+                    life: 1.0
+                });
+            }
+        }
+
+        function updatePhysics() {
+            const waterLevel = canvas.height - 65;
+
+            for (let i = stones.length - 1; i >= 0; i--) {
+                const s = stones[i];
+                if (s === draggedStone) continue;
+
+                const gravity = s.inWater ? 0.15 : 0.45;
+                s.vy += gravity;
+                s.vx *= s.inWater ? 0.9 : 0.98;
+                s.x += s.vx;
+                s.y += s.vy;
+                s.angle += s.vAngle;
+                s.vAngle *= 0.92;
+
+                s.resting = false;
+                const bottomY = s.y + s.h / 2;
+
+                // 1. Опора на центральный остров
+                const islandTop = island.y - 10;
+                const onIslandX = Math.abs(s.x - island.x) <= (island.w / 2 - 15);
+
+                if (onIslandX && bottomY >= islandTop && bottomY <= islandTop + 22 && s.vy >= 0) {
+                    s.y = islandTop - s.h / 2;
+                    s.vy = 0;
+                    s.vx *= 0.7;
+                    s.angle *= 0.8;
+                    s.resting = true;
+                }
+
+                // 2. Опора и честный баланс центра тяжести на других камнях
+                for (let j = 0; j < stones.length; j++) {
+                    if (i === j) continue;
+                    const other = stones[j];
+                    if (other === draggedStone || !other.resting) continue;
+
+                    const otherTop = other.y - other.h / 2;
+                    const dx = s.x - other.x;
+                    const maxOverhang = other.w * 0.42;
+
+                    if (Math.abs(dx) <= maxOverhang && bottomY >= otherTop && bottomY <= otherTop + 22 && s.vy >= 0) {
+                        let sumX = s.x;
+                        let count = 1;
+                        for (let k = 0; k < stones.length; k++) {
+                            if (stones[k] !== s && stones[k] !== other && stones[k].resting && stones[k].y < other.y && Math.abs(stones[k].x - other.x) < other.w) {
+                                sumX += stones[k].x;
+                                count++;
+                            }
+                        }
+                        const centerOfMassX = sumX / count;
+                        const totalShift = Math.abs(centerOfMassX - other.x) / maxOverhang;
+
+                        if (totalShift > 0.72) {
+                            const dir = (centerOfMassX - other.x) >= 0 ? 1 : -1;
+                            s.vx += dir * 0.45;
+                            s.vAngle += dir * 0.02;
+                        } else {
+                            s.y = otherTop - s.h / 2;
+                            s.vy = 0;
+                            s.vx *= 0.6;
+                            s.angle = dx * 0.0012;
+                            s.resting = true;
+                        }
+                    }
+                }
+
+                // 3. Падение в воду по бокам от острова
+                if (!s.inWater && bottomY >= waterLevel && !onIslandX) {
+                    s.inWater = true;
+                    s.vy *= 0.35;
+                    createSplash(s.x, waterLevel);
+                }
+
+                if (s.y > canvas.height + 80) {
+                    stones.splice(i, 1);
+                }
+            }
+
+            for (let i = splashes.length - 1; i >= 0; i--) {
+                const p = splashes[i];
+                p.vy += 0.3;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+                if (p.life <= 0) splashes.splice(i, 1);
+            }
+
+            const towerHeight = stones.filter(s => s.resting).length;
+            document.getElementById('currentCount').textContent = towerHeight;
+            if (towerHeight > bestScore) {
+                bestScore = towerHeight;
+                document.getElementById('bestCount').textContent = bestScore;
+            }
+        }
+
+        function drawScene() {
+            waterTime += 0.03;
+            const waterLevel = canvas.height - 65;
+
+            // Далёкие холмы
+            ctx.fillStyle = 'rgba(130, 170, 160, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(0, waterLevel);
+            ctx.quadraticCurveTo(canvas.width * 0.25, canvas.height * 0.35, canvas.width * 0.55, waterLevel);
+            ctx.quadraticCurveTo(canvas.width * 0.8, canvas.height * 0.42, canvas.width, waterLevel);
+            ctx.fill();
+
+            // Вода
+            const waterGrad = ctx.createLinearGradient(0, waterLevel, 0, canvas.height);
+            waterGrad.addColorStop(0, 'rgba(52, 172, 224, 0.85)');
+            waterGrad.addColorStop(1, 'rgba(34, 112, 147, 0.95)');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, waterLevel, canvas.width, canvas.height - waterLevel);
+
+            // Блики на воде
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 6; i++) {
+                const y = waterLevel + 10 + i * 10;
+                const offset = ((waterTime * 40 + i * 180) % (canvas.width + 200)) - 100;
+                ctx.beginPath();
+                ctx.moveTo(offset, y);
+                ctx.lineTo(offset + 70, y);
+                ctx.stroke();
+            }
+
+            // Центральный островок
+            ctx.save();
+            ctx.fillStyle = '#574b40';
+            ctx.beginPath();
+            ctx.moveTo(island.x - island.w * 0.65, canvas.height);
+            ctx.lineTo(island.x - island.w * 0.5, island.y - 10);
+            ctx.lineTo(island.x + island.w * 0.5, island.y - 10);
+            ctx.lineTo(island.x + island.w * 0.65, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#55efc4';
+            ctx.beginPath();
+            ctx.roundRect(island.x - island.w / 2, island.y - 14, island.w, 14, 7);
+            ctx.fill();
+
+            ctx.fillStyle = '#00b894';
+            ctx.beginPath();
+            ctx.roundRect(island.x - island.w / 2, island.y - 8, island.w, 8, 4);
+            ctx.fill();
+            ctx.restore();
+
+            for (let s of stones) {
+                drawPebble(s);
+            }
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (let p of splashes) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawPebble(s) {
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(s.angle);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.beginPath();
+            ctx.ellipse(0, 4, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const grad = ctx.createRadialGradient(-s.w * 0.15, -s.h * 0.2, 4, 0, 0, s.w * 0.6);
+            grad.addColorStop(0, s.palette.light);
+            grad.addColorStop(0.6, s.palette.main);
+            grad.addColorStop(1, s.palette.dark);
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            updatePhysics();
+            drawScene();
+            requestAnimationFrame(loop);
+        }
+
+        function resetGame() {
+            stones = [];
+            splashes = [];
+            for (let i = 0; i < 4; i++) {
+                spawnStone();
+            }
+        }
+
+        resetGame();
+        loop();
+    </script>
+
+</body>
+</html>
