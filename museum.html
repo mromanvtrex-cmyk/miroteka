@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Музей миров и древних артефактов</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #2c2520;
+            font-family: 'Georgia', serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        canvas { display: block; }
+        .panel {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            background: rgba(255, 255, 255, 0.94);
+            padding: 10px 16px;
+            border-radius: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            font-family: sans-serif;
+            z-index: 100;
+        }
+        .btn {
+            background: #8d6e63;
+            border: none;
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn:hover { background: #6d4c41; }
+        .back-link {
+            text-decoration: none;
+            color: #333;
+            font-weight: bold;
+            margin-right: 6px;
+        }
+        .badge {
+            font-size: 13px;
+            font-weight: bold;
+            color: #c0392b;
+            background: #fadbd8;
+            padding: 6px 10px;
+            border-radius: 8px;
+        }
+        .hint { font-size: 12px; color: #5d4037; }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <a href="index.html" class="back-link">← Назад</a>
+        <button class="btn" onclick="moveCamera(-300)">◀ Влево</button>
+        <button class="btn" onclick="moveCamera(300)">Вправо ▶</button>
+        <button class="btn" style="background: #d4af37; color: #222;" id="lightBtn" onclick="toggleLight()">💡 Вечерний свет</button>
+        <div class="badge">🚫 Потрогано вопреки запрету: <span id="touchCount">0 / 10</span></div>
+        <span class="hint">Нажимайте на экспонаты, чтобы оживить их!</span>
+    </div>
+
+    <canvas id="museumCanvas"></canvas>
+
+    
+    <script>
+        const canvas = document.getElementById('museumCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const winImages = [];
+        for (let i = 1; i <= 4; i++) {
+            const img = new Image();
+            img.src = `windows${i}.png`;
+            winImages.push(img);
+        }
+
+        const dendyImg = new Image();
+        dendyImg.src = 'dendy.png';
+
+        let cameraX = 0;
+        let targetCameraX = 0;
+        let nightMode = false;
+        let hitboxes = [];
+        let time = 0;
+        let touchedSet = new Set();
+
+        const exhibits = [
+            {
+                id: 'beach',
+                type: 'painting',
+                x: 240,
+                w: 210,
+                h: 220,
+                title: '«Пляж и ракушки»',
+                sub: 'Эпоха первой песочницы',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'stones',
+                type: 'sculpture',
+                x: 560,
+                w: 150,
+                h: 290,
+                title: '«Башня из 15 камней»',
+                sub: 'Памятник великому балансу',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'win1',
+                winIndex: 0,
+                type: 'painting',
+                x: 980,
+                w: 440,
+                h: 360,
+                title: '«Windows 1.01»',
+                sub: 'Microsoft, 1985',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'win2',
+                winIndex: 1,
+                type: 'painting',
+                x: 1500,
+                w: 440,
+                h: 360,
+                title: '«Windows NT 3.1»',
+                sub: 'Microsoft, 1993',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'win3',
+                winIndex: 2,
+                type: 'painting',
+                x: 2020,
+                w: 440,
+                h: 360,
+                title: '«Windows 98»',
+                sub: 'Microsoft, 1998',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'win4',
+                winIndex: 3,
+                type: 'painting',
+                x: 2540,
+                w: 440,
+                h: 360,
+                title: '«Windows XP»',
+                sub: 'Microsoft, 2001',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'dendy',
+                type: 'sculpture',
+                x: 3060,
+                w: 380,
+                h: 380,
+                title: '«Dendy Master»',
+                sub: '8-битный артефакт, c. 1995',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'aquarium',
+                type: 'painting',
+                x: 3520,
+                w: 220,
+                h: 200,
+                title: '«Дождь и подводный мир»',
+                sub: 'Живое полотно',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'boat',
+                type: 'sculpture',
+                x: 3840,
+                w: 140,
+                h: 180,
+                title: '«Золотой кораблик»',
+                sub: 'Оригами в бронзе',
+                active: false,
+                animTimer: 0
+            },
+            {
+                id: 'secret',
+                type: 'sculpture',
+                x: 4160,
+                w: 150,
+                h: 190,
+                title: '«Скоро...»',
+                sub: 'Здесь будет новый эксперимент',
+                active: false,
+                animTimer: 0
+            }
+        ];
+
+        const MAX_SCROLL = 3750;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+        function moveCamera(delta) {
+            targetCameraX = Math.max(0, Math.min(MAX_SCROLL, targetCameraX + delta));
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в') moveCamera(220);
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф') moveCamera(-220);
+        });
+
+        window.addEventListener('wheel', (e) => {
+            moveCamera(e.deltaY * 0.9);
+        });
+
+        function toggleLight() {
+            nightMode = !nightMode;
+            document.getElementById('lightBtn').textContent = nightMode ? '☀️ Дневной свет' : '💡 Вечерний свет';
+        }
+
+        function playRetroSound(type) {
+            try {
+                const audio = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audio.createOscillator();
+                const gain = audio.createGain();
+                osc.connect(gain);
+                gain.connect(audio.destination);
+
+                if (type === 'windows') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, audio.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(260, audio.currentTime + 0.25);
+                    gain.gain.setValueAtTime(0.15, audio.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audio.currentTime + 0.28);
+                    osc.start();
+                    osc.stop(audio.currentTime + 0.28);
+                } else if (type === 'dendy') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(330, audio.currentTime);
+                    osc.frequency.setValueAtTime(392, audio.currentTime + 0.08);
+                    osc.frequency.setValueAtTime(523, audio.currentTime + 0.16);
+                    osc.frequency.setValueAtTime(659, audio.currentTime + 0.24);
+                    gain.gain.setValueAtTime(0.08, audio.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audio.currentTime + 0.35);
+                    osc.start();
+                    osc.stop(audio.currentTime + 0.35);
+                }
+            } catch (e) {}
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            for (let box of hitboxes) {
+                if (e.clientX >= box.x && e.clientX <= box.x + box.w && e.clientY >= box.y && e.clientY <= box.y + box.h) {
+                    const item = box.item;
+                    item.active = true;
+                    item.animTimer = 180;
+
+                    touchedSet.add(item.id);
+                    document.getElementById('touchCount').textContent = touchedSet.size + ' / ' + exhibits.length;
+
+                    if (item.id.startsWith('win')) {
+                        playRetroSound('windows');
+                    } else if (item.id === 'dendy') {
+                        playRetroSound('dendy');
+                    }
+                    break;
+                }
+            }
+        });
+
+        function drawImageContain(img, boxX, boxY, boxW, boxH) {
+            const imgRatio = img.naturalWidth / img.naturalHeight;
+            const boxRatio = boxW / boxH;
+            let drawW = boxW;
+            let drawH = boxH;
+
+            if (imgRatio > boxRatio) {
+                drawH = boxW / imgRatio;
+            } else {
+                drawW = boxH * imgRatio;
+            }
+
+            const offsetX = boxX + (boxW - drawW) / 2;
+            const offsetY = boxY + (boxH - drawH) / 2;
+            ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+        }
+
+        function drawDoNotTouchSign(cx, topY, title, sub) {
+            ctx.fillStyle = '#fdfbf7';
+            ctx.fillRect(cx - 94, topY, 188, 56);
+            ctx.strokeStyle = '#bfa15f';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(cx - 94, topY, 188, 56);
+
+            ctx.fillStyle = '#2c2520';
+            ctx.font = 'bold 12px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(title, cx, topY + 17);
+
+            ctx.fillStyle = '#7f8c8d';
+            ctx.font = '10px sans-serif';
+            ctx.fillText(sub, cx, topY + 31);
+
+            ctx.fillStyle = '#c0392b';
+            ctx.fillRect(cx - 76, topY + 36, 152, 15);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText('🚫 РУКАМИ НЕ ТРОГАТЬ!', cx, topY + 47);
+        }
+
+        function drawPaintingContent(x, y, w, h, item) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.clip();
+
+            const boost = item.active ? 2.5 : 1;
+
+            if (item.id === 'beach') {
+                ctx.fillStyle = '#74b9ff';
+                ctx.fillRect(x, y, w, h * 0.55);
+                const waveY = y + h * 0.52 + Math.sin(time * 2 * boost) * (item.active ? 8 : 2);
+                ctx.fillStyle = '#0984e3';
+                ctx.fillRect(x, waveY, w, h * 0.25);
+                ctx.fillStyle = '#ffeaa7';
+                ctx.fillRect(x, y + h * 0.68, w, h * 0.32);
+
+                const bounce = item.active ? Math.abs(Math.sin(time * 8)) * 10 : 0;
+                ctx.fillStyle = '#fab1a0';
+                ctx.beginPath();
+                ctx.arc(x + 45, y + h * 0.82 - bounce, 9, 0, Math.PI * 2);
+                ctx.arc(x + 135, y + h * 0.85 - bounce * 0.7, 11, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (item.id.startsWith('win')) {
+                const activeImg = winImages[item.winIndex];
+                if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
+                    const pulse = item.active ? Math.sin(time * 10) * 4 : 0;
+                    drawImageContain(activeImg, x + pulse, y, w, h);
+                } else {
+                    ctx.fillStyle = '#2d3436';
+                    ctx.fillRect(x, y, w, h);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 16px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(item.title, x + w / 2, y + h / 2);
+                }
+            } else if (item.id === 'aquarium') {
+                ctx.fillStyle = '#0077b6';
+                ctx.fillRect(x, y, w, h);
+
+                const fx = x + ((time * 40 * boost) % (w + 40)) - 20;
+                const fy = y + h * 0.55 + Math.sin(time * 3) * 12;
+                ctx.fillStyle = '#ff9f43';
+                ctx.beginPath();
+                ctx.ellipse(fx, fy, 14, 8, 0, 0, Math.PI * 2);
+                ctx.moveTo(fx - 12, fy);
+                ctx.lineTo(fx - 22, fy - 7);
+                ctx.lineTo(fx - 22, fy + 7);
+                ctx.fill();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                for (let k = 0; k < 8; k++) {
+                    const dx = x + 20 + k * 24;
+                    const dy = y + ((time * 70 * boost + k * 30) % h);
+                    ctx.beginPath();
+                    ctx.arc(dx, dy, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function drawSculpture(cx, floorY, item) {
+            if (item.id === 'dendy') {
+                // Увеличили Dendy Master ещё сильнее (до 380px)
+                const targetH = 380;
+                let drawW = 340;
+                let drawH = targetH;
+
+                if (dendyImg.complete && dendyImg.naturalWidth > 0) {
+                    const ratio = dendyImg.naturalWidth / dendyImg.naturalHeight;
+                    drawH = targetH;
+                    drawW = drawH * ratio;
+                    const bounce = item.active ? Math.abs(Math.sin(time * 8)) * 8 : 0;
+                    ctx.drawImage(dendyImg, cx - drawW / 2, floorY - drawH - bounce, drawW, drawH);
+                } else {
+                    ctx.fillStyle = '#dfe6e9';
+                    ctx.fillRect(cx - 110, floorY - 190, 220, 190);
+                }
+
+                // Табличка Dendy Master теперь висит ВЫШЕ самой приставки!
+                drawDoNotTouchSign(cx, floorY - drawH - 72, item.title, item.sub);
+
+                return { x: cx - drawW / 2, y: floorY - drawH - 72, w: drawW, h: drawH + 72, item };
+            }
+
+            const pedW = 120;
+            const pedH = 105;
+            const pedX = cx - pedW / 2;
+            const pedY = floorY - pedH;
+
+            const pedGrad = ctx.createLinearGradient(pedX, 0, pedX + pedW, 0);
+            pedGrad.addColorStop(0, '#dcdde1');
+            pedGrad.addColorStop(0.5, '#f5f6fa');
+            pedGrad.addColorStop(1, '#b2bec3');
+            ctx.fillStyle = pedGrad;
+            ctx.fillRect(pedX, pedY, pedW, pedH);
+            ctx.fillStyle = '#7f8fa6';
+            ctx.fillRect(pedX - 6, pedY, pedW + 12, 10);
+
+            if (item.id === 'stones') {
+                const sway = item.active ? Math.sin(time * 10) * 6 : 0;
+                let currentY = pedY - 2;
+                for (let s = 0; s < 15; s++) {
+                    const sw = 88 - s * 4.0;
+                    const sh = 17 - s * 0.35;
+                    const sx = cx + Math.sin(s * 0.8) * 3.5 + sway * (s / 15);
+                    const sy = currentY - sh * 0.42;
+
+                    const stoneGrad = ctx.createRadialGradient(
+                        sx - sw * 0.15, sy - sh * 0.25, 2,
+                        sx, sy, sw * 0.55
+                    );
+                    stoneGrad.addColorStop(0, s % 2 === 0 ? '#bdc3c7' : '#d0d3d4');
+                    stoneGrad.addColorStop(0.7, s % 2 === 0 ? '#7f8c8d' : '#95a5a6');
+                    stoneGrad.addColorStop(1, '#4d5656');
+
+                    ctx.fillStyle = stoneGrad;
+                    ctx.beginPath();
+                    ctx.ellipse(sx, sy, sw / 2, sh / 2, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#34495e';
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+
+                    currentY -= sh * 0.78;
+                }
+            } else if (item.id === 'boat') {
+                const bob = item.active ? Math.sin(time * 6) * 6 : 0;
+                ctx.save();
+                ctx.translate(cx, pedY - 22 + bob);
+
+                ctx.fillStyle = '#f39c12';
+                ctx.beginPath();
+                ctx.moveTo(0, -44);
+                ctx.lineTo(-26, 2);
+                ctx.lineTo(0, 2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath();
+                ctx.moveTo(0, -44);
+                ctx.lineTo(26, 2);
+                ctx.lineTo(0, 2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#d68910';
+                ctx.beginPath();
+                ctx.moveTo(-52, -4);
+                ctx.lineTo(-22, 2);
+                ctx.lineTo(-32, 22);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#e67e22';
+                ctx.beginPath();
+                ctx.moveTo(52, -4);
+                ctx.lineTo(22, 2);
+                ctx.lineTo(32, 22);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath();
+                ctx.moveTo(-22, 2);
+                ctx.lineTo(0, -4);
+                ctx.lineTo(0, 22);
+                ctx.lineTo(-32, 22);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#f9e79f';
+                ctx.beginPath();
+                ctx.moveTo(22, 2);
+                ctx.lineTo(0, -4);
+                ctx.lineTo(0, 22);
+                ctx.lineTo(32, 22);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#9a7d0a';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, -44);
+                ctx.lineTo(0, 22);
+                ctx.moveTo(-52, -4);
+                ctx.lineTo(-22, 2);
+                ctx.lineTo(0, -4);
+                ctx.lineTo(22, 2);
+                ctx.lineTo(52, -4);
+                ctx.stroke();
+
+                ctx.restore();
+            } else if (item.id === 'secret') {
+                const pulse = item.active ? Math.sin(time * 10) * 5 : Math.sin(time * 2) * 2;
+
+                ctx.fillStyle = 'rgba(116, 185, 255, 0.18)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(cx - 46, pedY - 95, 92, 95, [46, 46, 0, 0]);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(cx, pedY - 45 + pulse);
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.roundRect(-34, -26, 68, 52, 8);
+                ctx.fill();
+                ctx.strokeStyle = '#b2bec3';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.font = '22px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('🔮', 0, -1);
+
+                ctx.fillStyle = item.active ? '#6c5ce7' : '#636e72';
+                ctx.font = 'bold 9px sans-serif';
+                ctx.fillText('СКОРО...', 0, 17);
+                ctx.restore();
+            }
+
+            drawDoNotTouchSign(cx, pedY + 24, item.title, item.sub);
+
+            return { x: pedX - 20, y: pedY - 220, w: pedW + 40, h: pedH + 220, item };
+        }
+
+        function draw() {
+            time += 0.03;
+            cameraX += (targetCameraX - cameraX) * 0.12;
+            hitboxes = [];
+
+            const floorY = canvas.height - 105;
+
+            ctx.fillStyle = nightMode ? '#2b211e' : '#efe6dd';
+            ctx.fillRect(0, 0, canvas.width, floorY);
+
+            const floorGrad = ctx.createLinearGradient(0, floorY, 0, canvas.height);
+            floorGrad.addColorStop(0, nightMode ? '#3d2817' : '#8d5b3c');
+            floorGrad.addColorStop(1, nightMode ? '#1e130a' : '#5c3a21');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, floorY, canvas.width, 105);
+
+            for (let colX = 80; colX <= 4400; colX += 760) {
+                const sx = colX - cameraX;
+                if (sx < -100 || sx > canvas.width + 100) continue;
+                ctx.fillStyle = nightMode ? '#3a2e2a' : '#e3d5ca';
+                ctx.fillRect(sx - 24, 0, 48, floorY);
+            }
+
+            for (let item of exhibits) {
+                if (item.animTimer > 0) {
+                    item.animTimer--;
+                    if (item.animTimer === 0) item.active = false;
+                }
+
+                const sx = item.x - cameraX;
+                if (sx < -460 || sx > canvas.width + 460) continue;
+
+                if (nightMode) {
+                    const spot = ctx.createRadialGradient(sx, 110, 10, sx, 260, 290);
+                    spot.addColorStop(0, 'rgba(255, 235, 180, 0.35)');
+                    spot.addColorStop(1, 'rgba(255, 235, 180, 0)');
+                    ctx.fillStyle = spot;
+                    ctx.beginPath();
+                    ctx.moveTo(sx - 25, 30);
+                    ctx.lineTo(sx + 25, 30);
+                    ctx.lineTo(sx + 210, floorY);
+                    ctx.lineTo(sx - 210, floorY);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                if (item.type === 'painting') {
+                    const isWin = item.id.startsWith('win');
+                    const px = sx - item.w / 2;
+                    const py = isWin ? (floorY - 110 - item.h) : (floorY - 195 - item.h);
+
+                    if (!isWin) {
+                        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                        ctx.fillRect(px + 8, py + 10, item.w, item.h);
+
+                        ctx.fillStyle = '#d4af37';
+                        ctx.fillRect(px - 12, py - 12, item.w + 24, item.h + 24);
+                        ctx.strokeStyle = '#997a15';
+                        ctx.lineWidth = 3;
+                        ctx.strokeRect(px - 12, py - 12, item.w + 24, item.h + 24);
+                    }
+
+                    drawPaintingContent(px, py, item.w, item.h, item);
+
+                    drawDoNotTouchSign(sx, py + item.h + (isWin ? 12 : 22), item.title, item.sub);
+
+                    hitboxes.push({ x: px - 12, y: py - 12, w: item.w + 24, h: item.h + 85, item });
+                } else {
+                    const box = drawSculpture(sx, floorY, item);
+                    hitboxes.push(box);
+                }
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        document.getElementById('touchCount').textContent = '0 / ' + exhibits.length;
+        draw();
+    </script>
+</body>
+</html>
