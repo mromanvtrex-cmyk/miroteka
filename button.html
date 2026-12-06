@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>НЕ НАЖИМАТЬ! — Миротека</title>
+<style>
+  body { background:#0f172a; color:#fff; font-family:'Segoe UI',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; margin:0; overflow:hidden; user-select:none; transition:background .4s, transform .5s; }
+  .top { position:fixed; top:20px; left:20px; right:20px; display:flex; justify-content:space-between; align-items:center; z-index:10; }
+  a.back { background:#334155; color:#fff; text-decoration:none; padding:10px 16px; border-radius:10px; font-weight:bold; }
+  #cnt { background:#1e293b; border:2px solid #475569; padding:8px 14px; border-radius:10px; font-weight:bold; color:#38bdf8; }
+  #say { font-size:22px; font-weight:bold; text-align:center; max-width:540px; min-height:64px; margin-bottom:35px; color:#facc15; text-shadow:2px 2px 0 #000; padding:0 15px; }
+  #red-btn {
+    width:190px; height:190px; border-radius:50%; border:8px solid #7f1d1d;
+    background:radial-gradient(circle at 35% 35%, #ff6b6b, #dc2626 60%, #991b1b);
+    color:#fff; font-size:20px; font-weight:900; cursor:pointer;
+    box-shadow:0 14px 0 #7f1d1d, 0 22px 35px rgba(0,0,0,0.7);
+    transition:transform .08s, box-shadow .08s, left .15s, top .15s;
+  }
+  #red-btn:active { transform:translateY(10px); box-shadow:0 4px 0 #7f1d1d; }
+  .shake { animation:sh .35s; }
+  @keyframes sh { 25%{transform:translate(-12px,8px)} 50%{transform:translate(12px,-8px)} 75%{transform:translate(-8px,-6px)} }
+  #bsod { display:none; position:fixed; inset:0; background:#0078d7; color:#fff; padding:50px; font-family:'Consolas',monospace; z-index:50; flex-direction:column; justify-content:center; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div id="cnt">Нажатий: 0</div>
+</div>
+
+<div id="say">Написано же: НЕ НАЖИМАТЬ! Даже не вздумай!</div>
+<button id="red-btn" onclick="press()">НЕ НАЖИМАТЬ</button>
+
+<div id="bsod">
+  <div style="font-size:90px;margin-bottom:20px">:(</div>
+  <div style="font-size:24px;max-width:650px;line-height:1.5">Ваш браузер столкнулся с непослушным пользователем и решил перезагрузить Миротеку.<br><br>Код ошибки: USER_PRESSED_RED_BUTTON</div>
+  <button onclick="fixBsod()" style="margin-top:30px;width:220px;padding:12px;font-size:16px;font-weight:bold;cursor:pointer;border:none;border-radius:8px;background:#fff;color:#0078d7">Починить экран</button>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+let clicks = 0;
+const btn = document.getElementById('red-btn'), say = document.getElementById('say'), cnt = document.getElementById('cnt');
+const PHRASES = [
+  "Эй! Ты читать умеешь?!",
+  "Я же попросил по-хорошему!",
+  "Хватит тыкать, мне щекотно!",
+  "Сейчас весь сайт сломается!",
+  "Ладно, я тебя предупреждал...",
+  "Упс, гравитация отключилась!",
+  "АТАКА КОТИКОВ! 🐱",
+  "Всё, я ухожу от тебя!",
+  "Как ты меня поймал?!",
+  "Критическая перегрузка кнопки!"
+];
+
+function press() {
+  clicks++;
+  cnt.innerText = 'Нажатий: ' + clicks;
+  document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+
+  if (clicks === 1) window.showAch('btn_rebel', 'Бунтарь', '🔴');
+  if (clicks === 15) window.showAch('btn_chaos', 'Разрушитель кнопок', '💥');
+
+  if (clicks <= PHRASES.length) say.innerText = PHRASES[clicks - 1];
+  else say.innerText = 'Хватит! Ты нажал уже ' + clicks + ' раз!';
+
+  if (clicks === 5) document.body.style.background = '#7f1d1d';
+  if (clicks === 6) document.body.style.transform = 'rotate(180deg)';
+  if (clicks === 7) {
+    document.body.style.transform = 'none';
+    document.body.style.background = '#0f172a';
+    for (let i = 0; i < 18; i++) spawnCat();
+  }
+  if (clicks >= 8 && clicks <= 11) moveBtn();
+  if (clicks === 12) {
+    btn.style.position = 'static';
+    document.getElementById('bsod').style.display = 'flex';
+  }
+  if (clicks > 15 && clicks % 3 === 0) moveBtn();
+}
+
+function moveBtn() {
+  btn.style.position = 'fixed';
+  btn.style.left = Math.max(20, Math.floor(Math.random() * (window.innerWidth - 220))) + 'px';
+  btn.style.top = Math.max(70, Math.floor(Math.random() * (window.innerHeight - 220))) + 'px';
+}
+
+function spawnCat() {
+  const c = document.createElement('div');
+  c.innerText = ['🐱','🐈','😹','🐾'][Math.floor(Math.random()*4)];
+  c.style.cssText = `position:fixed;font-size:${28+Math.random()*30}px;left:${Math.random()*92}vw;top:-50px;transition:top 2.2s linear;pointer-events:none;z-index:5;`;
+  document.body.appendChild(c);
+  setTimeout(() => c.style.top = '110vh', 50);
+  setTimeout(() => c.remove(), 2400);
+}
+
+function fixBsod() {
+  document.getElementById('bsod').style.display = 'none';
+  say.innerText = 'Фух, починили... ТОЛЬКО БОЛЬШЕ НЕ НАЖИМАЙ!';
+}
+</script>
+</body>
+</html>

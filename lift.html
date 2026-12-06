@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Сломанный Лифт — Миротека</title>
+<style>
+  body { background:#090d16; color:#fff; font-family:'Courier New',monospace; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:15px; user-select:none; }
+  .top { width:100%; max-width:440px; display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:10px 14px; border-radius:8px; font-weight:bold; border:2px solid #475569; }
+  .cabin { width:100%; max-width:440px; background:#1e293b; border:6px solid #475569; border-radius:16px; padding:20px; box-sizing:border-box; box-shadow:0 15px 35px #000; }
+  .display { background:#000; border:3px solid #334155; border-radius:8px; padding:12px; text-align:center; margin-bottom:15px; }
+  #floor-num { font-size:34px; font-weight:bold; color:#ef4444; text-shadow:0 0 12px #ef4444; }
+  #floor-desc { font-size:13px; color:#38bdf8; min-height:36px; margin-top:6px; line-height:1.4; }
+  .doors { position:relative; height:120px; background:#0f172a; border:3px solid #334155; border-radius:8px; margin-bottom:18px; overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:48px; }
+  .door { position:absolute; top:0; bottom:0; width:50%; background:linear-gradient(90deg,#334155,#475569); transition:transform .5s ease; z-index:2; }
+  #d-left { left:0; border-right:2px solid #1e293b; }
+  #d-right { right:0; border-left:2px solid #1e293b; }
+  .open #d-left { transform:translateX(-92%); }
+  .open #d-right { transform:translateX(92%); }
+  .panel { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .btn { background:#0f172a; color:#f8fafc; border:3px solid #64748b; border-radius:50%; height:58px; font-size:18px; font-weight:bold; cursor:pointer; font-family:inherit; transition:.1s; }
+  .btn:hover { border-color:#facc15; color:#facc15; }
+  .btn:active { transform:scale(0.92); }
+  .alarm { border-color:#ef4444; color:#ef4444; }
+  .shake { animation:sh .4s; }
+  @keyframes sh { 20%{transform:translate(-8px,6px)} 40%{transform:translate(8px,-6px)} 60%{transform:translate(-6px,-4px)} 80%{transform:translate(6px,4px)} }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div style="color:#facc15;font-weight:bold">🏢 ЛИФТ №13</div>
+</div>
+
+<div class="cabin" id="cabin">
+  <div class="display">
+    <div id="floor-num">ЭТАЖ 1</div>
+    <div id="floor-desc">Нажми на любую кнопку, чтобы поехать...</div>
+  </div>
+
+  <div class="doors" id="doors">
+    <div class="door" id="d-left"></div>
+    <div class="door" id="d-right"></div>
+    <div id="scene">🏢</div>
+  </div>
+
+  <div class="panel">
+    <button class="btn" onclick="go(1)">1</button>
+    <button class="btn" onclick="go(2)">2</button>
+    <button class="btn" onclick="go(3)">3</button>
+    <button class="btn" onclick="go(4)">4</button>
+    <button class="btn" onclick="go(5)">5</button>
+    <button class="btn" onclick="go(9)">9</button>
+    <button class="btn" onclick="go(13)">13</button>
+    <button class="btn" onclick="go(-1)">-1</button>
+    <button class="btn alarm" onclick="callHelp()">🔔</button>
+  </div>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+let moving = false;
+const fNum = document.getElementById('floor-num'), fDesc = document.getElementById('floor-desc'), doors = document.getElementById('doors'), scene = document.getElementById('scene'), cabin = document.getElementById('cabin');
+
+const EVENTS = [
+  { fl:'ЭТАЖ 999', icon:'🚀🌌', text:'Тросы оторвались вверх! Лифт вышел на орбиту Земли!' },
+  { fl:'ЭТАЖ -66', icon:'🥟🔥', text:'Секретный подвал с бесконечными пельменями!' },
+  { fl:'ЭТАЖ 404', icon:'🕷️🤖', text:'За дверями стоит робо-чувак на ногах паука и машет тебе!' },
+  { fl:'ЭТАЖ 0.5', icon:'🦆🛁', text:'Ты застрял между этажами в комнате с гигантской резиновой уткой!' },
+  { fl:'ЭТАЖ ???', icon:'🦖🌴', text:'Ой, лифт случайно перенёсся в эпоху динозавров!' },
+  { fl:'ЭТАЖ 777', icon:'🐱👑', text:'Кошачий совет директоров! Все коты в галстуках!' }
+];
+
+function shake() { cabin.classList.remove('shake'); void cabin.offsetWidth; cabin.classList.add('shake'); }
+
+function go(target) {
+  if (moving) return;
+  moving = true;
+  doors.classList.remove('open');
+  fNum.innerText = 'ЕДЕМ...';
+  fDesc.innerText = 'Лифт подозрительно скрипит и трясётся...';
+  shake();
+
+  setTimeout(() => {
+    let ev;
+    if (target === 13) {
+      ev = { fl:'ЭТАЖ 13', icon:'👻🕹️', text:'ПРОКЛЯТЫЙ ЭТАЖ! Ты нашёл секретную комнату разработчика!' };
+      window.showAch('lift_13', 'Счастливчик №13', '💀');
+    } else {
+      ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+    }
+    fNum.innerText = ev.fl;
+    fDesc.innerText = ev.text;
+    scene.innerText = ev.icon;
+    doors.classList.add('open');
+    moving = false;
+  }, 900);
+}
+
+function callHelp() {
+  if (moving) return;
+  shake();
+  doors.classList.add('open');
+  fNum.innerText = 'ДИСПЕТЧЕР';
+  fDesc.innerText = '«Алло? Лифт исправен, вы просто нажали не в ту реальность!»';
+  scene.innerText = '☎️😤';
+  window.showAch('lift_help', 'Алло, диспетчер?', '🔔');
+}
+</script>
+</body>
+</html>
