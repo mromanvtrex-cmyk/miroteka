@@ -4,40 +4,37 @@
 <meta charset="UTF-8">
 <title>8-Bit Chaos Chess — Миротека</title>
 <style>
-  body { background:#111; color:#fff; font-family:'Courier New',monospace; display:flex; flex-direction:column; align-items:center; margin:0; padding:15px; user-select:none; overflow:hidden; }
+  body { background:#111; color:#fff; font-family:'Courier New',monospace; display:flex; flex-direction:column; align-items:center; margin:0; padding:15px; user-select:none; }
   .bar { width:480px; display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; }
   a, button { background:#e94560; color:#fff; border:3px solid #fff; padding:8px 10px; font-weight:bold; text-decoration:none; cursor:pointer; font-family:inherit; font-size:13px; }
   .surrender-btn { background:#555; }
   #msg { width:480px; min-height:46px; background:#1e1e2e; border:3px solid #fff; padding:10px; box-sizing:border-box; margin-bottom:10px; color:#4ecca3; text-align:center; font-size:13px; }
-  .board-wrap { position:relative; width:480px; height:480px; }
   canvas { border:4px solid #fff; cursor:pointer; transition: transform .35s; display:block; }
   .shake { animation:sh .35s; }
   .tilt { transform: rotate(18deg) translateY(25px); }
   @keyframes sh { 20%{transform:translate(-8px,6px)} 40%{transform:translate(8px,-6px)} 60%{transform:translate(-6px,-4px)} 80%{transform:translate(6px,4px)} }
-
-  #win-banner {
-    display:none; position:absolute; inset:0; background:rgba(0,0,0,0.88);
-    border:6px solid #f9d56e; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; padding:20px; z-index:10; animation:pop .4s ease-out;
-  }
-  #win-banner h2 { color:#f9d56e; font-size:38px; margin:0 0 15px; text-shadow:4px 4px 0 #e94560; }
-  #win-banner p { color:#4ecca3; font-size:20px; font-weight:bold; margin:0 0 25px; line-height:1.4; }
-  @keyframes pop { 0%{transform:scale(0.3);opacity:0} 80%{transform:scale(1.08)} 100%{transform:scale(1);opacity:1} }
-
-  #promo-modal {
-    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.82);
-    flex-direction:column; align-items:center; justify-content:center; z-index:20;
-  }
-  .promo-box {
-    background:#1e1e2e; border:4px solid #f9d56e; padding:25px 30px; text-align:center;
-    box-shadow:8px 8px 0 #000; max-width:360px;
-  }
-  .promo-box h3 { color:#f9d56e; margin:0 0 20px; font-size:18px; line-height:1.4; }
+  #win-banner, #promo-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.86); flex-direction:column; align-items:center; justify-content:center; z-index:20; text-align:center; }
+  .box { background:#1e1e2e; border:4px solid #facc15; padding:25px; box-shadow:8px 8px 0 #000; max-width:360px; }
+  .box h2, .box h3 { color:#facc15; margin:0 0 15px; }
   #yes-btn { background:#4ecca3; color:#111; transition: left .08s, top .08s; z-index:25; }
-  #no-btn { background:#555; }
 </style>
 </head>
 <body>
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+</script>
+
 <div class="bar">
   <a href="index.html">← МИРОТЕКА</a>
   <span id="turn-lbl">ХОД: 0</span>
@@ -47,27 +44,13 @@
   </div>
 </div>
 <div id="msg">Твой ход! Выбери белую фигуру.</div>
-<div class="board-wrap">
-  <canvas id="c" width="480" height="480"></canvas>
-  <div id="win-banner">
-    <h2>НЕВОЗМОЖНО!</h2>
-    <p>СИСТЕМА ВЗЛОМАНА!<br>ТЫ ПОБЕДИЛ ЧИТЕРСКИХ ЧЁРНЫХ!</p>
-    <button onclick="init()">СЫГРАТЬ ЕЩЁ РАЗ</button>
-  </div>
-</div>
+<canvas id="c" width="480" height="480"></canvas>
 
-<div id="promo-modal">
-  <div class="promo-box">
-    <h3>ТЫ ХОЧЕШЬ СТАТЬ ФЕРЗЁМ?</h3>
-    <div style="display:flex; gap:15px; justify-content:center;">
-      <button id="yes-btn" onmouseover="runAway()" onclick="runAway()">ДА!</button>
-      <button id="no-btn" onclick="stayPawn()">НЕТ (ОСТАТЬСЯ ПЕШКОЙ)</button>
-    </div>
-  </div>
-</div>
+<div id="win-banner"><div class="box"><h2>НЕВОЗМОЖНО!</h2><p>ТЫ ПОБЕДИЛ ЧИТЕРСКИХ ЧЁРНЫХ!</p><button onclick="init()">ЕЩЁ РАЗ</button></div></div>
+<div id="promo-modal"><div class="box"><h3>ТЫ ХОЧЕШЬ СТАТЬ ФЕРЗЁМ?</h3><div style="display:flex;gap:12px;justify-content:center"><button id="yes-btn" onmouseover="runAway()" onclick="runAway()">ДА!</button><button style="background:#555" onclick="stayPawn()">НЕТ (ПЕШКА)</button></div></div></div>
 
 <script>
-const cv = document.getElementById('c'), ctx = cv.getContext('2d'), msg = document.getElementById('msg'), tLbl = document.getElementById('turn-lbl'), winBanner = document.getElementById('win-banner'), promoModal = document.getElementById('promo-modal'), yesBtn = document.getElementById('yes-btn'), S = 60;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), msg = document.getElementById('msg'), tLbl = document.getElementById('turn-lbl'), S = 60;
 const PIX = {
   P:["..XX..",".XXXX.","..XX..",".XXXX.","XXXXXX"], R:["X.XX.X","XXXXXX",".XXXX.",".XXXX.","XXXXXX"],
   N:[".XXXX.","XXXXXX","XX.XXX","..XXXX",".XXXXX"], B:["..XX..",".XXXX.",".X.XX.","..XX..","XXXXXX"],
@@ -75,40 +58,33 @@ const PIX = {
   UFO:["..XX..",".XXXX.","XXXXXX","X.XX.X","......"], TANK:["...XXX",".XXXXX","XXXXXX","X.X.X.","......"],
   CAT:["X....X","XXXXXX","X.XX.X","XXXXXX",".XXXX."]
 };
-let B, sel, moves, turn, step, over, fx, promoting = false;
+let B, sel, moves, turn, step, over, fx, promoting;
 
 function init() {
   B = [
-    ['bR','bN','bB','bQ','bK','bB','bN','bR'],
-    ['bP','bP','bP','bP','bP','bP','bP','bP'],
+    ['bR','bN','bB','bQ','bK','bB','bN','bR'],['bP','bP','bP','bP','bP','bP','bP','bP'],
     [0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],
-    ['wP','wP','wP','wP','wP','wP','wP','wP'],
-    ['wR','wN','wB','wQ','wK','wB','wN','wR']
+    ['wP','wP','wP','wP','wP','wP','wP','wP'],['wR','wN','wB','wQ','wK','wB','wN','wR']
   ];
   sel = null; moves = []; turn = 'w'; step = 0; over = false; fx = []; promoting = false;
   cv.classList.remove('tilt');
-  winBanner.style.display = 'none';
-  promoModal.style.display = 'none';
-  yesBtn.style.position = 'static';
-  tLbl.innerText = 'ХОД: 0';
-  msg.style.color = '#4ecca3'; msg.innerText = 'Твой ход! Выбери белую фигуру.';
+  document.getElementById('win-banner').style.display = 'none';
+  document.getElementById('promo-modal').style.display = 'none';
+  document.getElementById('yes-btn').style.position = 'static';
+  tLbl.innerText = 'ХОД: 0'; msg.style.color = '#4ecca3'; msg.innerText = 'Твой ход! Выбери белую фигуру.';
   draw();
 }
 
 function runAway() {
-  yesBtn.style.position = 'fixed';
-  const maxX = window.innerWidth - yesBtn.offsetWidth - 20;
-  const maxY = window.innerHeight - yesBtn.offsetHeight - 20;
-  yesBtn.style.left = Math.max(10, Math.floor(Math.random() * maxX)) + 'px';
-  yesBtn.style.top = Math.max(10, Math.floor(Math.random() * maxY)) + 'px';
+  const b = document.getElementById('yes-btn'); b.style.position = 'fixed';
+  b.style.left = Math.max(10, Math.floor(Math.random() * (window.innerWidth - 120))) + 'px';
+  b.style.top = Math.max(10, Math.floor(Math.random() * (window.innerHeight - 60))) + 'px';
 }
 
 function stayPawn() {
-  promoModal.style.display = 'none';
-  yesBtn.style.position = 'static';
-  promoting = false;
-  msg.style.color = '#f9d56e';
-  msg.innerText = 'ПЕШКА ОТКАЗАЛАСЬ ОТ КАРЬЕРЫ И ОСТАЛАСЬ ПЕШКОЙ!';
+  document.getElementById('promo-modal').style.display = 'none';
+  document.getElementById('yes-btn').style.position = 'static';
+  promoting = false; msg.style.color = '#f9d56e'; msg.innerText = 'ПЕШКА ОСТАЛАСЬ ПЕШКОЙ!';
   turn = 'b'; draw(); setTimeout(blackTurn, 500);
 }
 
@@ -116,15 +92,14 @@ function surrender() {
   if(over || promoting) return;
   over = true; sel = null; moves = [];
   for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]==='wK') B[r][c]=0;
-  msg.style.color = '#f9d56e';
-  msg.innerText = 'ТЫ СДАЛСЯ! БЕЛЫЙ КОРОЛЬ ВЫКИНУЛ БЕЛЫЙ ФЛАГ! ЧЁРНЫЕ ПОБЕДИЛИ!';
+  msg.style.color = '#f9d56e'; msg.innerText = 'ТЫ СДАЛСЯ! ЧЁРНЫЕ ПОБЕДИЛИ!';
+  window.showAch('chess_surrender', 'Тактическое отступление', '🏳️');
   shake(); draw();
 }
 
 function draw() {
   for(let r=0;r<8;r++) for(let c=0;c<8;c++) {
-    ctx.fillStyle = (r+c)%2 ? '#4a7c59' : '#a8d5ba';
-    ctx.fillRect(c*S, r*S, S, S);
+    ctx.fillStyle = (r+c)%2 ? '#4a7c59' : '#a8d5ba'; ctx.fillRect(c*S, r*S, S, S);
     if(B[r][c]==='CRATER') { ctx.fillStyle='#222'; ctx.fillRect(c*S+6,r*S+6,S-12,S-12); }
     if(B[r][c]==='ICE') { ctx.fillStyle='#4dd0e1'; ctx.fillRect(c*S+4,r*S+4,S-8,S-8); }
   }
@@ -134,9 +109,7 @@ function draw() {
     let p = B[r][c]; if(!p || p==='CRATER' || p==='ICE') continue;
     let sp = PIX[p.slice(1)]; if(!sp) continue;
     ctx.fillStyle = p[0]==='w' ? '#fff' : (p==='bUFO'?'#0f6':(p==='bTANK'?'#fa0':(p==='bCAT'?'#f0f':'#112')));
-    sp.forEach((row,ry)=>[...row].forEach((ch,cx)=>{
-      if(ch==='X') ctx.fillRect(c*S+12+cx*6, r*S+14+ry*6, 6, 6);
-    }));
+    sp.forEach((row,ry)=>[...row].forEach((ch,cx)=>{ if(ch==='X') ctx.fillRect(c*S+12+cx*6, r*S+14+ry*6, 6, 6); }));
   }
   fx.forEach(f => { ctx.fillStyle=f.col; ctx.fillRect(f.x,f.y,f.w,f.h); });
 }
@@ -167,63 +140,41 @@ const rand = n => Math.floor(Math.random()*n);
 
 function blackTurn() {
   if(over || promoting) return;
-  step++; tLbl.innerText = 'ХОД: ' + step;
-  msg.style.color = '#e94560'; shake();
-
-  let wp = [];
-  for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]?.[0]==='w' && B[r][c]!=='wK') wp.push({r,c});
-
+  step++; tLbl.innerText = 'ХОД: ' + step; msg.style.color = '#e94560'; shake();
+  let wp = []; for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]?.[0]==='w' && B[r][c]!=='wK') wp.push({r,c});
   if(step >= 8 || wp.length === 0) {
     for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]==='wK')
-      [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr,dc])=>{
-        if(B[r+dr]?.[c+dc]!==undefined) B[r+dr][c+dc]='bQ';
-      });
-    msg.innerText='ЧЁРНЫЕ ТЕЛЕПОРТИРОВАЛИ 8 ФЕРЗЕЙ! МАТ! ТЫ ПРОИГРАЛ!';
-    over=true; draw(); return;
+      [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]].forEach(([dr,dc])=>{ if(B[r+dr]?.[c+dc]!==undefined) B[r+dr][c+dc]='bQ'; });
+    msg.innerText='ЧЁРНЫЕ ТЕЛЕПОРТИРОВАЛИ 8 ФЕРЗЕЙ! МАТ! ТЫ ПРОИГРАЛ!'; over=true; draw(); return;
   }
-
-  let roll = rand(15);
-  let ev = (roll === 14) ? 6 : (roll % 6);
-
+  let roll = rand(15), ev = (roll === 14) ? 6 : (roll % 6);
   if(ev === 0 && wp.length) {
     let t = wp[rand(wp.length)]; B[t.r][t.c] = 0; B[rand(4)][rand(8)] = 'bUFO';
-    fx = [{x:t.c*S+22, y:0, w:16, h:t.r*S+30, col:'#0f6'}];
-    msg.innerText = 'НЛО ПРИЛЕТЕЛО И ПОХИТИЛО ТВОЮ ФИГУРУ!';
+    fx = [{x:t.c*S+22, y:0, w:16, h:t.r*S+30, col:'#0f6'}]; msg.innerText = 'НЛО ПОХИТИЛО ТВОЮ ФИГУРУ!';
     draw(); setTimeout(()=>{fx=[];turn='w';draw();},550); return;
   }
   if(ev === 1) {
     let br = 3+rand(4), bc = 1+rand(6);
-    for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++)
-      if(B[br+dr]?.[bc+dc]!==undefined && B[br+dr][bc+dc]!=='wK') B[br+dr][bc+dc]='CRATER';
-    msg.innerText = 'МЕТЕОРИТНЫЙ УДАР! ЧАСТЬ ДОСКИ ПРЕВРАТИЛАСЬ В КРАТЕР!';
+    for(let dr=-1;dr<=1;dr++) for(let dc=-1;dc<=1;dc++) if(B[br+dr]?.[bc+dc]!==undefined && B[br+dr][bc+dc]!=='wK') B[br+dr][bc+dc]='CRATER';
+    msg.innerText = 'МЕТЕОРИТНЫЙ УДАР! КРАТЕР НА ДОСКЕ!';
   }
-  if(ev === 2) {
-    for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]==='bP') B[r][c]='bTANK';
-    msg.innerText = 'МОБИЛИЗАЦИЯ! ЧЁРНЫЕ ПЕШКИ ПЕРЕСЕЛИ НА ТАНКИ!';
-  }
-  if(ev === 3 && wp.length) {
-    let t = wp[rand(wp.length)]; B[t.r][t.c] = 'b' + B[t.r][t.c][1];
-    msg.innerText = 'ГИПНОЗ! ОДНА ИЗ ТВОИХ ФИГУР ПЕРЕШЛА НА СТОРОНУ ЧЁРНЫХ!';
-  }
+  if(ev === 2) { for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]==='bP') B[r][c]='bTANK'; msg.innerText = 'ЧЁРНЫЕ ПЕШКИ СТАЛИ ТАНКАМИ!'; }
+  if(ev === 3 && wp.length) { let t = wp[rand(wp.length)]; B[t.r][t.c] = 'b' + B[t.r][t.c][1]; msg.innerText = 'ГИПНОЗ! ТВОЯ ФИГУРА ПРЕДАЛА ТЕБЯ!'; }
   if(ev === 4) {
-    let cr = 2+rand(4), cc = 1+rand(6);
-    B[cr][cc] = 'bCAT';
+    let cr = 2+rand(4), cc = 1+rand(6); B[cr][cc] = 'bCAT';
     if(B[cr+1]?.[cc] && B[cr+1][cc]!=='wK') B[cr+1][cc]=0;
     if(B[cr]?.[cc+1] && B[cr][cc+1]!=='wK') B[cr][cc+1]=0;
-    msg.innerText = 'НА ДОСКУ ПРЫГНУЛ ГИГАНТСКИЙ КОТ И СБРОСИЛ ФИГУРЫ ЛАПОЙ!';
+    msg.innerText = 'ГИГАНТСКИЙ КОТ СБРОСИЛ ФИГУРЫ!';
   }
   if(ev === 5) {
-    let row = 2 + rand(4);
-    for(let c=0;c<8;c++) if(B[row][c]!=='wK') B[row][c]='ICE';
-    fx = [{x:0, y:row*S+20, w:480, h:20, col:'#0ff'}];
-    msg.innerText = 'ЛЕДЯНОЙ ЛАЗЕР! ЦЕЛЫЙ РЯД ЗАМОРОЖЕН!';
+    let row = 2 + rand(4); for(let c=0;c<8;c++) if(B[row][c]!=='wK') B[row][c]='ICE';
+    fx = [{x:0, y:row*S+20, w:480, h:20, col:'#0ff'}]; msg.innerText = 'ЛЕДЯНОЙ ЛАЗЕР ЗАМОРОЗИЛ РЯД!';
     draw(); setTimeout(()=>{fx=[];turn='w';draw();},550); return;
   }
   if(ev === 6) {
     cv.classList.add('tilt');
-    for(let r=0;r<8;r++) for(let c=0;c<8;c++)
-      if(B[r][c]?.[0]==='w' && B[r][c]!=='wK' && rand(2)===0) B[r][c]=0;
-    msg.innerText = 'ДОСКА УПАЛА СО СТОЛА! НО СВАЛИЛИСЬ ПОЧЕМУ-ТО ТОЛЬКО БЕЛЫЕ ФИГУРЫ!';
+    for(let r=0;r<8;r++) for(let c=0;c<8;c++) if(B[r][c]?.[0]==='w' && B[r][c]!=='wK' && rand(2)===0) B[r][c]=0;
+    msg.innerText = 'ДОСКА УПАЛА! СВАЛИЛИСЬ ТОЛЬКО БЕЛЫЕ ФИГУРЫ!';
     draw(); setTimeout(()=>{cv.classList.remove('tilt');turn='w';draw();},700); return;
   }
   turn = 'w'; draw();
@@ -234,34 +185,20 @@ cv.onclick = e => {
   let rect = cv.getBoundingClientRect(), c = Math.floor((e.clientX-rect.left)/S), r = Math.floor((e.clientY-rect.top)/S);
   let mv = moves.find(m=>m.r===r&&m.c===c);
   if(mv && sel) {
-    let movingPiece = B[sel.r][sel.c];
-    if(movingPiece !== 'wK' && rand(25) === 0) {
+    let mp = B[sel.r][sel.c];
+    if(mp !== 'wK' && rand(25) === 0) {
       B[sel.r][sel.c] = 0; sel = null; moves = []; turn = 'b';
-      msg.style.color = '#f9d56e';
-      msg.innerText = 'ОЙ! ТЫ ЗАБЫЛ КАК ИГРАТЬ В ШАХМАТЫ И ВЫКИНУЛ СВОЮ ФИГУРУ В ОКНО!';
+      msg.style.color = '#f9d56e'; msg.innerText = 'ТЫ ЗАБЫЛ ПРАВИЛА И ВЫКИНУЛ ФИГУРУ В ОКНО!';
       shake(); draw(); setTimeout(blackTurn, 1100); return;
     }
-    let captured = B[mv.r][mv.c];
-    B[mv.r][mv.c] = movingPiece;
-    B[sel.r][sel.c] = 0;
-    sel = null; moves = [];
-
-    if(captured === 'bK') {
-      over = true;
-      msg.style.color = '#f9d56e';
-      msg.innerText = 'НЕВОЗМОЖНО! СИСТЕМА ВЗЛОМАНА!';
-      draw();
-      winBanner.style.display = 'flex';
-      return;
+    let cap = B[mv.r][mv.c]; B[mv.r][mv.c] = mp; B[sel.r][sel.c] = 0; sel = null; moves = [];
+    if(cap === 'bK') {
+      over = true; msg.style.color = '#f9d56e'; msg.innerText = 'НЕВОЗМОЖНО! СИСТЕМА ВЗЛОМАНА!';
+      window.showAch('chess_win', 'Взломщик матрицы', '🤯'); draw(); document.getElementById('win-banner').style.display = 'flex'; return;
     }
-
-    if(movingPiece === 'wP' && mv.r === 0) {
-      promoting = true;
-      draw();
-      promoModal.style.display = 'flex';
-      return;
+    if(mp === 'wP' && mv.r === 0) {
+      promoting = true; window.showAch('chess_pawn', 'Несбывшаяся мечта', '👑'); draw(); document.getElementById('promo-modal').style.display = 'flex'; return;
     }
-
     turn = 'b'; draw(); setTimeout(blackTurn,400); return;
   }
   if(B[r]?.[c]?.[0]==='w') { sel={r,c}; moves=getMoves(r,c); } else { sel=null; moves=[]; }
@@ -270,27 +207,4 @@ cv.onclick = e => {
 init();
 </script>
 </body>
-<script>
-    function unlockAchievement(id, title, icon = '🏆') {
-      let saved = {};
-      try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
-      if (saved[id]) return;
-      saved[id] = true;
-      try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
-    
-      const toast = document.createElement('div');
-      toast.innerHTML = `<div style="font-size:26px">${icon}</div><div><div style="font-size:11px;color:#facc15;font-weight:bold">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</div><div style="font-size:14px;font-weight:bold;color:#fff">${title}</div></div>`;
-      Object.assign(toast.style, {
-        position:'fixed', top:'-90px', right:'20px', background:'#1e293b', border:'3px solid #facc15',
-        borderRadius:'12px', padding:'12px 18px', display:'flex', gap:'12px', alignItems:'center',
-        boxShadow:'0 10px 25px rgba(0,0,0,0.6)', zIndex:'99999', transition:'top 0.4s ease', fontFamily:'sans-serif'
-      });
-      document.body.appendChild(toast);
-      setTimeout(() => toast.style.top = '20px', 50);
-      setTimeout(() => { toast.style.top = '-90px'; setTimeout(() => toast.remove(), 400); }, 3500);
-    }
-    </script>
-    
-
 </html>
-

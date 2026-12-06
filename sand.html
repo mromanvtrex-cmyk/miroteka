@@ -416,6 +416,23 @@
     </script>
 
 </body>
-<script src="ach.js"></script>
+<script>
+    window.showAch = function(id, title, icon) {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+      if (saved[id]) return;
+      saved[id] = true;
+      try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+    
+      const t = document.createElement('div');
+      t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+      t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    };
+
+    document.addEventListener('pointerdown', () => window.showAch('sand_master', 'Пляжный архитектор', '⛱'), {once:true});
+    </script>
+    
 
 </html>
