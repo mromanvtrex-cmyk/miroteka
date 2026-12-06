@@ -41,8 +41,17 @@ const LIST = [
   { id:'origami_fold', icon:'🦢', title:'Бумажный маг', desc:'Сложить фигурку в Оригами' },
   { id:'fish_feeder', icon:'🐠', title:'Друг рыбок', desc:'Покормить рыбок в Аквариуме' },
   { id:'apple_tree', icon:'🍎', title:'Садовод', desc:'Вырастить большую яблоню из маленького яблока' },
-  { id:'museum_guest', icon:'🏛', title:'Хранитель истории', desc:'Посетить Музей старой Windows' }
+  { id:'museum_guest', icon:'🏛', title:'Хранитель истории', desc:'Посетить Музей старой Windows' },
+  { id:'btn_chaos', icon:'💥', title:'Разрушитель кнопок', desc:'Нажать запретную кнопку 15 раз' },
+  { id:'btn_rebel', icon:'🔴', title:'Бунтарь', desc:'Нажать красную кнопку, хотя просили не нажимать' },
+  { id:'potion_brew', icon:'🧪', title:'Юный алхимик', desc:'Сварить своё первое зелье в Алхимии Хаоса' },
+  { id:'potion_boom', icon:'💣', title:'Взрывоопасный шеф', desc:'Взорвать котёл (подсказка: носок + перец + батарейка)' },
+  { id:'lift_13', icon:'💀', title:'Счастливчик №13', desc:'Попасть на проклятый 13-й этаж в Сломанном лифте' },
+  { id:'lift_help', icon:'🔔', title:'Алло, диспетчер?', desc:'Нажать кнопку вызова диспетчера в лифте' }
 ];
+
+
+
 
 function render() {
   const saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}');
