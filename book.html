@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Книга рандомных слов — Миротека</title>
+<style>
+  body { background:#1a120b; color:#2c1810; font-family:'Georgia',serif; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:15px; user-select:none; }
+  .top { position:fixed; top:16px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:center; z-index:10; font-family:'Segoe UI',sans-serif; }
+  a.back { background:#3e2723; color:#fef3c7; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #78350f; }
+  .pg-cnt { color:#fcd34d; font-weight:bold; background:#291911; padding:8px 14px; border-radius:10px; border:1px solid #78350f; }
+
+  .book {
+    position:relative; width:100%; max-width:640px; min-height:360px;
+    background:linear-gradient(90deg, #fef3c7 0%, #fde68a 48%, #d97706 50%, #fde68a 52%, #fef3c7 100%);
+    border:10px solid #451a03; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,0.8);
+    display:grid; grid-template-columns:1fr 1fr; overflow:hidden; transition:transform .2s;
+  }
+  .flip { transform:scale(0.97) rotateY(8deg); }
+  .page { padding:26px 22px; display:flex; flex-direction:column; justify-content:space-between; position:relative; }
+  .page-num { font-size:12px; color:#92400e; text-align:center; font-style:italic; }
+  .word-title { font-size:24px; font-weight:bold; color:#78350f; text-align:center; margin:10px 0; border-bottom:2px dashed #d97706; padding-bottom:8px; }
+  .word-desc { font-size:16px; line-height:1.5; color:#451a03; text-align:center; }
+  .stamp { display:inline-block; border:2px solid #b91c1c; color:#b91c1c; padding:3px 8px; font-size:11px; font-weight:bold; text-transform:uppercase; transform:rotate(-4deg); align-self:center; font-family:sans-serif; }
+
+  .controls { margin-top:20px; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; font-family:'Segoe UI',sans-serif; }
+  button { background:#b45309; color:#fff; border:2px solid #fcd34d; padding:11px 18px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:14px; transition:.15s; }
+  button:hover { background:#d97706; transform:translateY(-2px); }
+  button.sec { background:#3e2723; border-color:#92400e; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="pg-cnt" id="cnt">Прочитано страниц: 1</div>
+</div>
+
+<div class="book" id="book">
+  <div class="page">
+    <div class="stamp" id="tag-l">Слово дня</div>
+    <div>
+      <div class="word-title" id="title-l">Бульк-машина</div>
+      <div class="word-desc" id="desc-l">Устройство для создания загадочных пузырьков в аквариуме по вторникам.</div>
+    </div>
+    <div class="page-num" id="num-l">Стр. 1</div>
+  </div>
+  <div class="page">
+    <div class="stamp" id="tag-r">Предсказание</div>
+    <div>
+      <div class="word-title" id="title-r">Тайна носка</div>
+      <div class="word-desc" id="desc-r">Сегодня ты найдёшь предмет, который пропал ещё в прошлом году.</div>
+    </div>
+    <div class="page-num" id="num-r">Стр. 2</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="nextPage('mix')">📖 Перелистнуть страницу</button>
+  <button class="sec" onclick="nextPage('invent')">🔮 Придумать слово</button>
+  <button class="sec" onclick="nextPage('oracle')">🥠 Мудрость дня</button>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const P1 = new Array('Квази','Гипер','Мега','Псевдо','Турбо','Ультра','Космо','Нано','Пиксель','Хрум');
+const P2 = new Array('бульк','шлёп','тыгыдык','дрынь','хруст','пых','плюх','мяу','вжух','клац');
+const P3 = new Array('ометр','оид','otron','атор','улятор','озавр','изатор','оскоп');
+
+const ADJ = new Array('Летающий','Квадратный','Невидимый','Сонный','Гравитационный','Сахарный','Кибер','Загадочный','Хрустящий','Древний');
+const NOUN = new Array('пельмень','холодильник','кварк','пингвин','будильник','кактус','носок','телепорт','чайник','единорог');
+const ACT = new Array(
+  'который умеет предсказывать погоду на Марсе.',
+  'обитающий исключительно под диваном.',
+  'способный заряжать телефон силой мысли.',
+  'запрещённый в 14 галактиках.',
+  'появляющийся только если нажать красную кнопку.',
+  'издающий звук 8-битной приставки при падении.'
+);
+
+const ORACLES = new Array(
+  'Не нажимай на красную кнопку... хотя кого мы обманываем, ты уже нажал.',
+  'Если башня из желе шатается — просто добавь ещё один слой сверху!',
+  'Сегодня идеальный день, чтобы построить лодку из дерева, а не из железа.',
+  'Где-то во Вселенной прямо сейчас пролетает триллион нейтрино сквозь твой чай.',
+  'Даже в Невозможных шахматах есть шанс... но это не точно.',
+  'Осторожно: кот уже присматривается к кружке на краю стола.'
+);
+
+let page = 1, actx = null;
+
+function rustle() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = actx.createBuffer(1, actx.sampleRate * 0.12, actx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = actx.createBufferSource(), g = actx.createGain();
+    g.gain.value = 0.15; src.buffer = buf; src.connect(g); g.connect(actx.destination); src.start();
+  } catch(e) {}
+}
+
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function makeInvented() {
+  const w = pick(P1) + pick(P2) + pick(P3);
+  return { tag:'Новое слово', title:w, desc:`Существительное. Означает: ${pick(ADJ).toLowerCase()} ${pick(NOUN)}, ${pick(ACT)}` };
+}
+
+function makeCombo() {
+  return { tag:'Случайный предмет', title:`${pick(ADJ)} ${pick(NOUN)}`, desc:`Редкий артефакт Миротеки, ${pick(ACT)}` };
+}
+
+function makeOracle() {
+  return { tag:'Книга судеб', title:'Мудрость страницы', desc:pick(ORACLES) };
+}
+
+function nextPage(mode) {
+  rustle();
+  const bk = document.getElementById('book');
+  bk.classList.add('flip');
+
+  setTimeout(() => {
+    page += 2;
+    document.getElementById('cnt').innerText = 'Прочитано страниц: ' + page;
+    if (page >= 11) window.showAch('book_reader', 'Книжный червь', '📖');
+
+    let left, right;
+    if (mode === 'invent') { left = makeInvented(); right = makeInvented(); }
+    else if (mode === 'oracle') { left = makeOracle(); right = makeCombo(); }
+    else { left = Math.random() < 0.5 ? makeInvented() : makeCombo(); right = makeOracle(); }
+
+    // Редкая золотая страница (шанс 10%)
+    if (Math.random() < 0.1) {
+      right = { tag:'✨ СЕКРЕТНАЯ СТРАНИЦА', title:'Код Миротеки №42', desc:'Ты нашёл потерянную страницу автора! Все миры теперь чуточку волшебнее.' };
+      window.showAch('book_secret', 'Тайный свиток', '📜');
+    }
+
+    document.getElementById('tag-l').innerText = left.tag;
+    document.getElementById('title-l').innerText = left.title;
+    document.getElementById('desc-l').innerText = left.desc;
+    document.getElementById('num-l').innerText = 'Стр. ' + page;
+
+    document.getElementById('tag-r').innerText = right.tag;
+    document.getElementById('title-r').innerText = right.title;
+    document.getElementById('desc-r').innerText = right.desc;
+    document.getElementById('num-r').innerText = 'Стр. ' + (page + 1);
+
+    bk.classList.remove('flip');
+  }, 150);
+}
+</script>
+</body>
+</html>
