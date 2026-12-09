@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Эффект Домино — Миротека</title>
+<style>
+  body { background:#18181b; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; overflow:hidden; user-select:none; }
+  .top { position:fixed; top:16px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:center; z-index:10; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  a.back { background:#27272a; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #3f3f46; }
+  .bar { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); display:flex; gap:10px; background:rgba(24,24,27,0.9); padding:10px 16px; border-radius:14px; border:2px solid #3f3f46; z-index:10; flex-wrap:wrap; justify-content:center; }
+  button { background:#2563eb; color:#fff; border:none; padding:10px 16px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:14px; }
+  button.push { background:#16a34a; }
+  button.clr { background:#dc2626; }
+  canvas { display:block; cursor:crosshair; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div id="info" style="color:#facc15;font-weight:bold">Веди мышкой по экрану, чтобы расставить домино!</div>
+</div>
+
+<div class="bar">
+  <button class="push" onclick="startFall()">👉 Толкнуть первую!</button>
+  <button onclick="presetSpiral()">🌀 Спираль</button>
+  <button onclick="standUp()">🔄 Поднять все</button>
+  <button class="clr" onclick="clearAll()">🗑 Очистить</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), info = document.getElementById('info');
+function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const COLS = new Array('#f8fafc','#facc15','#38bdf8','#f472b6','#4ade80','#fb923c');
+let list = new Array(), drawing = false, running = false, actx = null;
+
+function clack(pitch) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(280 + pitch * 3, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(90, actx.currentTime + 0.045);
+    g.gain.setValueAtTime(0.2, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.045);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.045);
+  } catch(e) {}
+}
+
+function addDomino(x, y) {
+  if (running) return;
+  if (list.length > 0) {
+    const last = list[list.length - 1];
+    const dist = Math.hypot(x - last.x, y - last.y);
+    if (dist < 22) return;
+    last.ang = Math.atan2(y - last.y, x - last.x);
+  }
+  const ang = list.length > 0 ? list[list.length - 1].ang : 0;
+  list.push({ x, y, ang, fall: 0, falling: false, col: COLS[list.length % COLS.length] });
+  info.innerText = 'Костяшек на столе: ' + list.length;
+  if (list.length >= 35) window.showAch('domino_build', 'Архитектор цепей', '🀄');
+}
+
+cv.onpointerdown = e => { drawing = true; addDomino(e.clientX, e.clientY); };
+cv.onpointermove = e => { if (drawing) addDomino(e.clientX, e.clientY); };
+window.onpointerup = () => { drawing = false; };
+
+function presetSpiral() {
+  clearAll();
+  const cx = cv.width / 2, cy = cv.height / 2;
+  for (let i = 0; i < 65; i++) {
+    const a = i * 0.25, r = 30 + i * 3.1;
+    addDomino(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+}
+
+function startFall() {
+  if (!list.length || running) return;
+  running = true;
+  list[0].falling = true;
+  clack(0);
+  info.innerText = 'Пошла цепная реакция!';
+}
+
+function standUp() {
+  running = false;
+  list.forEach(d => { d.fall = 0; d.falling = false; });
+  info.innerText = 'Костяшки снова стоят! Нажми «Толкнуть первую!»';
+}
+
+function clearAll() {
+  running = false;
+  list = new Array();
+  info.innerText = 'Веди мышкой по экрану, чтобы расставить домино!';
+}
+
+function loop() {
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // Сетка стола
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  for (let x = 0; x < cv.width; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,cv.height); ctx.stroke(); }
+  for (let y = 0; y < cv.height; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cv.width,y); ctx.stroke(); }
+
+  let anyMoving = false;
+  list.forEach((d, i) => {
+    if (d.falling && d.fall < 1) {
+      d.fall = Math.min(1, d.fall + 0.14);
+      anyMoving = true;
+      if (d.fall >= 0.45 && i + 1 < list.length && !list[i + 1].falling) {
+        list[i + 1].falling = true;
+        clack(i % 40);
+      }
+      if (i === list.length - 1 && d.fall >= 0.9 && list.length >= 15) {
+        window.showAch('domino_chain', 'Мастер цепной реакции', '💥');
+        info.innerText = '🎉 Все ' + list.length + ' костяшек упали!';
+      }
+    }
+
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.ang);
+
+    // Тень и упавшая / стоящая костяшка
+    const len = 8 + d.fall * 22;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(2, -11, len, 26);
+
+    ctx.fillStyle = d.col;
+    ctx.beginPath();
+    ctx.roundRect(0, -13, len, 26, 3);
+    ctx.fill();
+
+    // Разделитель и точки на костяшке
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(len * 0.48, -11, 2, 22);
+    ctx.restore();
+  });
+
+  if (running && !anyMoving) running = false;
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>

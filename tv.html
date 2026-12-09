@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Ретро-ТВ Миротеки — 15-й мир</title>
+<style>
+  body { background:#0b0f19; color:#fff; font-family:'Courier New',monospace; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:15px; user-select:none; }
+  .top { width:100%; max-width:520px; display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .tv-body { width:100%; max-width:520px; background:linear-gradient(145deg,#78350f,#451a03); border:6px solid #92400e; border-radius:24px; padding:22px; box-sizing:border-box; box-shadow:0 20px 45px #000; }
+  .screen { position:relative; height:250px; background:#111; border:8px solid #1e293b; border-radius:28px; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:18px; box-shadow:inset 0 0 35px #000; }
+  .scanlines { position:absolute; inset:0; background:repeating-linear-gradient(0deg,rgba(0,0,0,0.28) 0px,rgba(0,0,0,0.28) 2px,transparent 2px,transparent 4px); pointer-events:none; z-index:5; }
+  #ch-tag { position:absolute; top:12px; left:16px; color:#4ade80; font-weight:bold; font-size:15px; text-shadow:0 0 8px #4ade80; z-index:4; }
+  #tv-icon { font-size:64px; margin-bottom:10px; transition:.2s; }
+  #tv-title { font-size:19px; font-weight:bold; color:#facc15; margin-bottom:6px; }
+  #tv-text { font-size:13px; color:#e2e8f0; max-width:380px; line-height:1.4; }
+  .glitch #tv-icon, .glitch #tv-title { filter:blur(3px) contrast(250%); transform:skewX(18deg); }
+  .controls { display:flex; justify-content:space-between; align-items:center; margin-top:18px; gap:10px; flex-wrap:wrap; }
+  button { background:#1e293b; color:#fff; border:3px solid #64748b; padding:10px 14px; border-radius:12px; font-weight:bold; cursor:pointer; font-family:inherit; font-size:14px; }
+  button:hover { border-color:#facc15; color:#facc15; }
+  .hit-btn { background:#dc2626; border-color:#fca5a5; color:#fff; }
+  .hit-btn:hover { background:#b91c1c; color:#fff; }
+  .shake { animation:sh .35s; }
+  @keyframes sh { 20%{transform:translate(-10px,8px)} 40%{transform:translate(10px,-8px)} 60%{transform:translate(-8px,-5px)} 80%{transform:translate(8px,5px)} }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div style="color:#facc15;font-weight:bold">📺 ЮБИЛЕЙНЫЙ 15-Й МИР</div>
+</div>
+
+<div class="tv-body" id="tv">
+  <div class="screen" id="scr">
+    <div class="scanlines"></div>
+    <div id="ch-tag">КАНАЛ 01</div>
+    <div id="tv-icon">🐱📰</div>
+    <div id="tv-title">КОШАЧЬИ НОВОСТИ</div>
+    <div id="tv-text">Срочный выпуск: все рыбки в Аквариуме Миротеки успешно накормлены!</div>
+  </div>
+
+  <div class="controls">
+    <div>
+      <button onclick="switchCh(-1)">◀ КАНАЛ</button>
+      <button onclick="switchCh(1)">КАНАЛ ▶</button>
+    </div>
+    <button class="hit-btn" onclick="hitTv()">👊 СТУКНУТЬ ПО ТВ</button>
+  </div>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const CHANNELS = [
+  { num:'КАНАЛ 01', icon:'🐱📰', title:'КОШАЧЬИ НОВОСТИ', text:'Срочный выпуск: все рыбки в Аквариуме Миротеки успешно накормлены!' },
+  { num:'КАНАЛ 02', icon:'♟️🛸', title:'ШАХМАТНЫЙ ТУРНИР', text:'Прямой эфир: чёрные снова вызвали НЛО и украли ферзя у гроссмейстера!' },
+  { num:'КАНАЛ 03', icon:'🧪💥', title:'АДСКАЯ КУХНЯ ЗЕЛИЙ', text:'Сегодня варим суп из старого носка, батарейки и куска Wi-Fi!' },
+  { num:'КАНАЛ 04', icon:'🌧️⛈️', title:'ПРОГНОЗ ПОГОДЫ', text:'Ожидается дождь на стекле, местами метеоритные кратеры и падение лифта.' },
+  { num:'КАНАЛ 05', icon:'🌌✨', title:'В МИРЕ НЕЙТРИНО', text:'Учёные попытались поймать нейтрино сачком, но оно пролетело сквозь сачок.' },
+  { num:'КАНАЛ 15', icon:'🎉🏆', title:'ЮБИЛЕЙ МИРОТЕКИ!', text:'ПОЗДРАВЛЯЕМ! Ты открыл секретный 15-й канал в честь 15 миров коллекции!', secret:true }
+];
+
+let ch = 0, broken = false;
+const scr = document.getElementById('scr');
+
+function render() {
+  const c = CHANNELS[ch];
+  document.getElementById('ch-tag').innerText = c.num + (broken ? ' [ПОМЕХИ!]' : '');
+  document.getElementById('tv-icon').innerText = broken ? '📺⚡' : c.icon;
+  document.getElementById('tv-title').innerText = broken ? 'НЕТ СИГНАЛА!' : c.title;
+  document.getElementById('tv-text').innerText = broken ? 'Антенна сбилась! Стукни сверху по телевизору, чтобы починить!' : c.text;
+  scr.classList.toggle('glitch', broken);
+}
+
+function switchCh(d) {
+  ch = (ch + d + CHANNELS.length) % CHANNELS.length;
+  broken = (ch === 5) ? true : (Math.random() < 0.35);
+  render();
+}
+
+function hitTv() {
+  const tv = document.getElementById('tv');
+  tv.classList.remove('shake'); void tv.offsetWidth; tv.classList.add('shake');
+  window.showAch('tv_repair', 'Мастер на все руки', '👊');
+  if (broken) {
+    broken = false;
+    render();
+    if (ch === 5) window.showAch('tv_15', 'Юбилейный зритель', '📺');
+  } else {
+    document.getElementById('tv-text').innerText = 'Ай! Зачем бить, он же и так нормально показывал!';
+  }
+}
+
+render();
+</script>
+</body>
+</html>

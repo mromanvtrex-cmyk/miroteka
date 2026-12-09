@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>8-Bit DJ Пульт — Миротека</title>
+<style>
+  body { background:#0b0f19; color:#fff; font-family:'Segoe UI',sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; padding:15px; user-select:none; overflow:hidden; }
+  .top { position:fixed; top:16px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:center; z-index:20; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  h1 { margin:0 0 6px; font-size:26px; color:#f472b6; text-shadow:0 0 15px rgba(244,114,182,0.5); }
+  .sub { color:#94a3b8; font-size:14px; margin-bottom:20px; }
+  .panel { background:#1e293b; border:3px solid #334155; border-radius:18px; padding:20px; max-width:520px; width:100%; box-shadow:0 15px 35px #000; z-index:10; }
+  .modes { display:flex; gap:8px; justify-content:center; margin-bottom:18px; flex-wrap:wrap; }
+  .m-btn { background:#0f172a; color:#cbd5e1; border:2px solid #475569; padding:8px 14px; border-radius:10px; cursor:pointer; font-weight:bold; }
+  .m-btn.active { border-color:#38bdf8; color:#38bdf8; background:#0c4a6e; }
+  .pads { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:18px; }
+  .pad { height:76px; border-radius:14px; border:none; font-size:16px; font-weight:900; color:#fff; cursor:pointer; transition:transform .07s, filter .1s; box-shadow:0 6px 0 rgba(0,0,0,0.5); }
+  .pad:active, .pad.hit { transform:translateY(5px); filter:brightness(1.4); box-shadow:0 1px 0 rgba(0,0,0,0.5); }
+  .party-btn { width:100%; background:linear-gradient(90deg,#ec4899,#8b5cf6,#3b82f6); color:#fff; border:none; padding:14px; border-radius:12px; font-size:16px; font-weight:900; cursor:pointer; letter-spacing:0.5px; }
+  .party-btn:hover { filter:brightness(1.12); }
+  .spark { position:fixed; width:10px; height:10px; border-radius:50%; pointer-events:none; transition:transform 1s ease-out, opacity 1s ease-out; z-index:5; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div style="color:#facc15;font-weight:bold">🎧 МИР №16 (Больше, чем у Valve!)</div>
+</div>
+
+<h1>🎹 8-Bit DJ Пульт</h1>
+<div class="sub">Нажимай на пэды или клавиши 1–8 на клавиатуре!</div>
+
+<div class="panel">
+  <div class="modes">
+    <button class="m-btn active" onclick="setWave('square', this)">👾 Денди (8-бит)</button>
+    <button class="m-btn" onclick="setWave('sine', this)">🔮 Космос</button>
+    <button class="m-btn" onclick="setWave('sawtooth', this)">🎸 Синт-бас</button>
+  </div>
+  <div class="pads" id="pads"></div>
+  <button class="party-btn" onclick="celebrate()">🎆 САЛЮТ В ЧЕСТЬ 16 МИРОВ!</button>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+let audioCtx = null, wave = 'square';
+const NOTES = new Array(
+  { label:'ДО (1)', freq:261.63, col:'#ef4444' },
+  { label:'РЕ (2)', freq:293.66, col:'#f97316' },
+  { label:'МИ (3)', freq:329.63, col:'#eab308' },
+  { label:'ФА (4)', freq:349.23, col:'#22c55e' },
+  { label:'СОЛЬ (5)', freq:392.00, col:'#06b6d4' },
+  { label:'ЛЯ (6)', freq:440.00, col:'#3b82f6' },
+  { label:'СИ (7)', freq:493.88, col:'#8b5cf6' },
+  { label:'ДО+ (8)', freq:523.25, col:'#ec4899' }
+);
+
+const padsBox = document.getElementById('pads');
+NOTES.forEach((n, i) => {
+  const b = document.createElement('button');
+  b.className = 'pad'; b.id = 'pad-' + i;
+  b.style.background = n.col; b.innerText = n.label;
+  b.onpointerdown = () => playNote(i);
+  padsBox.appendChild(b);
+});
+
+function setWave(w, el) {
+  wave = w;
+  document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function playNote(i) {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  window.showAch('dj_first', 'Юный диджей', '🎹');
+
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = wave; osc.frequency.value = NOTES[i].freq;
+  gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+
+  const el = document.getElementById('pad-' + i);
+  el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 120);
+  boom(NOTES[i].col, 8);
+}
+
+function boom(col, count) {
+  const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+  for (let k = 0; k < count; k++) {
+    const s = document.createElement('div'); s.className = 'spark';
+    s.style.background = col; s.style.left = cx + 'px'; s.style.top = cy + 'px';
+    document.body.appendChild(s);
+    const ang = Math.random() * Math.PI * 2, dist = 80 + Math.random() * 240;
+    setTimeout(() => { s.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px) scale(0)`; s.style.opacity = '0'; }, 20);
+    setTimeout(() => s.remove(), 1050);
+  }
+}
+
+function celebrate() {
+  window.showAch('dj_party', 'Анти-Valve: Маэстро 16-го мира', '🎆');
+  const seq = new Array(0, 2, 4, 7, 4, 7, 5, 7);
+  seq.forEach((n, step) => setTimeout(() => { playNote(n); boom(NOTES[n].col, 18); }, step * 160));
+}
+
+window.addEventListener('keydown', e => {
+  const idx = parseInt(e.key) - 1;
+  if (idx >= 0 && idx < NOTES.length) playNote(idx);
+});
+</script>
+</body>
+</html>

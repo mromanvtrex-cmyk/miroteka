@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Башня из желе — Миротека</title>
+<style>
+  body { background:#110e1b; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; overflow:hidden; display:flex; flex-direction:column; align-items:center; user-select:none; }
+  .top { position:fixed; top:16px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:center; z-index:10; }
+  a.back { background:#1e1b2e; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #3b3556; }
+  .hud { background:#1e1b2e; border:2px solid #f472b6; padding:8px 16px; border-radius:10px; font-weight:bold; color:#f472b6; }
+  canvas { display:block; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="hud" id="score">Этажей: 0 | Кликни, чтобы сбросить желе!</div>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), sc = document.getElementById('score');
+function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+const COLS = new Array('#ec4899','#22c55e','#38bdf8','#facc15','#a855f7','#fb923c');
+let stack = new Array(), cur = null, falling = null, swing = 0, camY = 0, over = false, actx = null;
+
+function boing() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(160, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(420, actx.currentTime + 0.12);
+    o.frequency.exponentialRampToValueAtTime(190, actx.currentTime + 0.25);
+    g.gain.setValueAtTime(0.22, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.25);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.25);
+  } catch(e) {}
+}
+
+function reset() {
+  const baseY = cv.height - 60;
+  stack = new Array({ x: cv.width/2, y: baseY, w: 150, h: 42, col: '#64748b', sq: 0, vsq: 0, base: true });
+  camY = 0; over = false;
+  spawnNext();
+  sc.innerText = 'Этажей: 0 | Кликни, чтобы сбросить желе!';
+}
+
+function spawnNext() {
+  const top = stack[stack.length - 1];
+  const w = Math.max(65, 130 - stack.length * 2.5);
+  cur = { x: cv.width/2, y: top.y - 160, w, h: 42, col: COLS[stack.length % COLS.length], sq: 0, vsq: 0 };
+}
+
+cv.onpointerdown = () => {
+  if (over) { reset(); return; }
+  if (cur && !falling) {
+    falling = { ...cur, vy: 0 };
+    cur = null;
+  }
+};
+
+function drawJelly(b, wobble) {
+  const sw = b.w + b.sq * 1.4;
+  const sh = b.h - b.sq * 0.7;
+  const x = b.x - sw/2 + wobble;
+  const y = b.y + (b.h - sh);
+
+  ctx.fillStyle = b.col;
+  ctx.beginPath();
+  ctx.roundRect(x, y, sw, sh, 14);
+  ctx.fill();
+
+  // Блик как на настоящем желе
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.beginPath();
+  ctx.roundRect(x + 10, y + 6, sw - 20, 8, 4);
+  ctx.fill();
+}
+
+function loop() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  swing += 0.045 + stack.length * 0.002;
+
+  const targetCam = Math.max(0, (stack.length - 4) * 42);
+  camY += (targetCam - camY) * 0.08;
+
+  ctx.save();
+  ctx.translate(0, camY);
+
+  // Пружинящая анимация всех блоков в башне
+  stack.forEach((b, i) => {
+    b.vsq += -b.sq * 0.25;
+    b.vsq *= 0.82;
+    b.sq += b.vsq;
+    const wob = b.base ? 0 : Math.sin(swing * 1.1 + i * 0.5) * Math.min(18, stack.length * 1.2);
+    drawJelly(b, wob);
+  });
+
+  // Блок на кране сверху
+  if (cur && !over) {
+    cur.x = cv.width/2 + Math.sin(swing) * Math.min(200, cv.width * 0.32);
+    ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cur.x, cur.y - 200); ctx.lineTo(cur.x, cur.y); ctx.stroke();
+    drawJelly(cur, 0);
+  }
+
+  // Падающий блок желе
+  if (falling) {
+    falling.vy += 0.75;
+    falling.y += falling.vy;
+    const top = stack[stack.length - 1];
+
+    if (falling.y + falling.h >= top.y) {
+      const diff = Math.abs(falling.x - top.x);
+      if (diff < (falling.w + top.w) * 0.44) {
+        falling.y = top.y - falling.h;
+        falling.sq = 16;
+        top.sq = 10;
+        boing();
+        stack.push(falling);
+        falling = null;
+        const floors = stack.length - 1;
+        sc.innerText = 'Этажей: ' + floors;
+        if (floors >= 10) window.showAch('jelly_tower', 'Кондитер-высотник', '🍮');
+        spawnNext();
+      } else {
+        over = true;
+        falling = null;
+        window.showAch('jelly_fall', 'Сладкий плюх!', '💥');
+        sc.innerText = '💥 Башня рухнула на ' + (stack.length - 1) + ' этаже! Кликни, чтобы начать заново';
+      }
+    }
+    if (falling) drawJelly(falling, 0);
+  }
+
+  ctx.restore();
+  requestAnimationFrame(loop);
+}
+
+reset();
+loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Лего-Корабли — Миротека</title>
+<style>
+  body { background:#0f172a; color:#fff; font-family:'Segoe UI',sans-serif; display:flex; flex-direction:column; align-items:center; margin:0; padding:12px; user-select:none; }
+  .top { width:100%; max-width:660px; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:8px 14px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  h1 { margin:0 0 8px; font-size:22px; color:#facc15; }
+  .toolbar { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:8px; max-width:660px; }
+  .t-btn { background:#1e293b; color:#fff; border:2px solid #475569; padding:6px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:13px; }
+  .t-btn.active { border-color:#38bdf8; color:#38bdf8; background:#0c4a6e; }
+  .go-btn { background:#16a34a; border-color:#4ade80; }
+  .stop-btn { background:#dc2626; border-color:#f87171; }
+  #flag-bar { display:none; background:#1e293b; border:2px solid #38bdf8; border-radius:10px; padding:6px 12px; margin-bottom:8px; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  #flag-bar select, #flag-bar input { background:#0f172a; color:#fff; border:1px solid #475569; border-radius:6px; padding:4px 8px; font-weight:bold; cursor:pointer; }
+  canvas { background:linear-gradient(#0284c7, #38bdf8 68%, #0369a1 68%); border:4px solid #475569; border-radius:12px; cursor:pointer; box-shadow:0 12px 30px #000; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div id="status" style="color:#facc15;font-weight:bold">Построй лодку и жми «На воду!»</div>
+</div>
+
+<h1>⛵ Лего-Корабли: Большая трасса!</h1>
+
+<div class="toolbar">
+  <button class="t-btn active" id="b-wood" onclick="selTool('wood', this)">🟫 Дерево</button>
+  <button class="t-btn" id="b-iron" onclick="selTool('iron', this)">⬜ Железо</button>
+  <button class="t-btn" id="b-jet" onclick="selTool('jet', this)">🚀 Ускоритель</button>
+  <button class="t-btn" id="b-flag" onclick="selTool('flag', this)">🏴 Флаг</button>
+  <button class="t-btn" id="b-seat" onclick="selTool('seat', this)">👑 Капитан</button>
+  <button class="t-btn" id="b-er" onclick="selTool(null, this)">🧽 Ластик</button>
+  <button class="t-btn go-btn" id="launch-btn" onclick="toggleSim()">⛵ На воду!</button>
+  <button class="t-btn stop-btn" onclick="clearAll()">🗑 Очистить</button>
+</div>
+
+<div id="flag-bar">
+  <span>📏 Размер:</span>
+  <select id="f-size">
+    <option value="0.75">Маленький (S)</option>
+    <option value="1" selected>Средний (M)</option>
+    <option value="1.45">Огромный (L)</option>
+  </select>
+  <span>📐 Форма:</span>
+  <select id="f-shape">
+    <option value="tri">Треугольный</option>
+    <option value="rect">Прямоугольный</option>
+    <option value="swallow">Ласточкин хвост</option>
+  </select>
+  <span>🎨 Цвет:</span>
+  <input type="color" id="f-col" value="#ef4444" style="padding:1px;width:36px;height:26px;">
+</div>
+
+<canvas id="c" width="660" height="400"></canvas>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), st = document.getElementById('status');
+const S = 30, WATER_Y = 272, FINISH_X = 2500;
+const TYPES = {
+  wood: { col:'#d97706', top:'#fbbf24', mass:0.7, lift:1.45 },
+  iron: { col:'#64748b', top:'#cbd5e1', mass:2.2, lift:0.8 },
+  jet:  { col:'#dc2626', top:'#f87171', mass:0.9, lift:1.0 },
+  flag: { col:'#1e293b', top:'#94a3b8', mass:0.3, lift:1.0 },
+  seat: { col:'#eab308', top:'#fef08a', mass:0.5, lift:1.2 }
+};
+
+const ROCKS = new Array(
+  { x:650, y:248, w:45, h:50 },
+  { x:1150, y:235, w:55, h:65 },
+  { x:1650, y:245, w:50, h:55 },
+  { x:2100, y:230, w:60, h:70 }
+);
+
+let blocks = new Array(), tool = 'wood', sim = false, boat = null, waveT = 0, fire = new Array(), camX = 0;
+
+function selTool(t, el) {
+  if (sim) return;
+  tool = t;
+  document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('flag-bar').style.display = (t === 'flag') ? 'flex' : 'none';
+}
+
+cv.onpointerdown = e => {
+  if (sim) return;
+  const rect = cv.getBoundingClientRect();
+  const gx = Math.floor((e.clientX - rect.left) / S) * S;
+  const gy = Math.floor((e.clientY - rect.top) / S) * S;
+  if (gy >= WATER_Y - S || gx > 420) { st.innerText = 'Строй в зоне дока (слева выше воды)!'; return; }
+
+  const idx = blocks.findIndex(b => b.x === gx && b.y === gy);
+  if (!tool) { if (idx >= 0) blocks.splice(idx, 1); draw(); return; }
+
+  const extra = (tool === 'flag') ? {
+    fSize: parseFloat(document.getElementById('f-size').value),
+    fShape: document.getElementById('f-shape').value,
+    fCol: document.getElementById('f-col').value
+  } : {};
+
+  if (idx >= 0) blocks[idx] = { x:gx, y:gy, type:tool, ...extra };
+  else blocks.push({ x:gx, y:gy, type:tool, ...extra });
+
+  if (blocks.length >= 6) window.showAch('lego_build', 'Корабел Миротеки', '🧱');
+  draw();
+};
+
+function clearAll() {
+  sim = false; boat = null; blocks = new Array(); fire = new Array(); camX = 0;
+  document.getElementById('launch-btn').innerText = '⛵ На воду!';
+  st.innerText = 'Построй лодку и жми «На воду!»';
+  draw();
+}
+
+function toggleSim() {
+  if (!sim) {
+    if (!blocks.length) { st.innerText = 'Сначала поставь хотя бы один блок!'; return; }
+    let mass = 0, lift = 0, jets = 0, cx = 0, cy = 0;
+    blocks.forEach(b => {
+      const p = TYPES[b.type];
+      mass += p.mass; lift += p.lift; if (b.type === 'jet') jets++;
+      cx += b.x + S/2; cy += b.y + S/2;
+    });
+    boat = { dx:0, dy:0, vx:0, vy:0, ang:0, mass, lift, jets, cx:cx/blocks.length, cy:cy/blocks.length, won:false };
+    sim = true;
+    document.getElementById('flag-bar').style.display = 'none';
+    document.getElementById('launch-btn').innerText = '🔧 В док';
+    loop();
+  } else {
+    sim = false; boat = null; fire = new Array(); camX = 0;
+    if (tool === 'flag') document.getElementById('flag-bar').style.display = 'flex';
+    document.getElementById('launch-btn').innerText = '⛵ На воду!';
+    st.innerText = 'Режим строительства';
+    draw();
+  }
+}
+
+function loop() {
+  if (!sim || !boat) return;
+  waveT += 0.08;
+
+  let sub = 0;
+  blocks.forEach(b => {
+    const wy = WATER_Y + Math.sin((b.x + boat.dx)*0.03 + waveT)*6;
+    const bottom = b.y + boat.dy + S;
+    if (bottom > wy) sub += Math.min(1, (bottom - wy) / S) * TYPES[b.type].lift;
+  });
+
+  const grav = 0.35 * boat.mass;
+  const buoy = sub * 0.44;
+  boat.vy = (boat.vy + (grav - buoy) / boat.mass) * 0.92;
+  boat.vx = (boat.vx + boat.jets * 0.16) * 0.95;
+
+  ROCKS.forEach(rk => {
+    const bx = boat.cx + boat.dx, by = boat.cy + boat.dy;
+    if (bx + 20 > rk.x && bx - 20 < rk.x + rk.w && by + 15 > rk.y) {
+      boat.vx *= 0.4;
+      boat.vy = -3.5;
+    }
+  });
+
+  boat.ang += (Math.sin(waveT * 1.3) * 0.06 + boat.vy * 0.015 - boat.ang) * 0.1;
+  boat.dx += boat.vx;
+  boat.dy += boat.vy;
+
+  camX = Math.max(0, Math.min(FINISH_X - 450, boat.cx + boat.dx - 200));
+
+  blocks.forEach(b => {
+    if (b.type === 'jet' && Math.random() < 0.7) {
+      fire.push({ x:b.x + boat.dx, y:b.y + boat.dy + 10, vx:-3 - Math.random()*3, vy:(Math.random()-0.5)*2, life:18 });
+    }
+  });
+
+  const dist = Math.min(100, Math.max(0, Math.round(((boat.cx + boat.dx) / FINISH_X) * 100)));
+  if (boat.cx + boat.dx >= FINISH_X && !boat.won) {
+    boat.won = true;
+    st.innerText = '🏆 ПОБЕДА! Корабль прошёл всю трассу до сундука!';
+    window.showAch('lego_boom', 'Капитан сокровищ', '💰');
+  } else if (boat.cy + boat.dy > 385) {
+    st.innerText = '🫧 Корабль утонул на ' + dist + '% пути!';
+  } else if (!boat.won) {
+    st.innerText = '🌊 Пройдено: ' + dist + '% (до финиша ' + Math.max(0, Math.round((FINISH_X - boat.cx - boat.dx)/10)) + ' м)';
+  }
+
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function drawBlock(b) {
+  const { x, y, type } = b, t = TYPES[type];
+  if (type === 'flag') {
+    const sc = b.fSize || 1, sh = b.fShape || 'tri', col = b.fCol || '#ef4444';
+    const mastH = 34 * sc, topY = y + S - mastH - 18 * sc;
+    ctx.fillStyle = '#cbd5e1'; ctx.fillRect(x + 13, topY, 4, y + S - topY);
+    const wv = Math.sin(waveT * 2.2) * 3 * sc;
+    const fw = 30 * sc, fh = 18 * sc, sx = x + 17;
+
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    if (sh === 'tri') {
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx + fw, topY + fh/2 + wv);
+      ctx.lineTo(sx, topY + fh);
+    } else if (sh === 'rect') {
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx + fw, topY + wv);
+      ctx.lineTo(sx + fw, topY + fh + wv);
+      ctx.lineTo(sx, topY + fh);
+    } else {
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx + fw, topY + wv);
+      ctx.lineTo(sx + fw * 0.68, topY + fh/2 + wv*0.7);
+      ctx.lineTo(sx + fw, topY + fh + wv);
+      ctx.lineTo(sx, topY + fh);
+    }
+    ctx.closePath(); ctx.fill();
+    return;
+  }
+  ctx.fillStyle = t.col; ctx.fillRect(x + 1, y + 4, S - 2, S - 5);
+  ctx.fillStyle = t.top; ctx.fillRect(x + 7, y, S - 14, 4);
+  if (type === 'jet') { ctx.fillStyle = '#111'; ctx.fillRect(x - 4, y + 8, 6, 14); }
+  if (type === 'seat') { ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 10, y - 6, 10, 8); }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.save();
+  ctx.translate(-camX, 0);
+
+  if (!sim) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    for (let x = 0; x <= 420; x += S) for (let y = 0; y < WATER_Y - S; y += S) ctx.strokeRect(x, y, S, S);
+  }
+
+  ROCKS.forEach(rk => {
+    ctx.fillStyle = '#475569';
+    ctx.beginPath(); ctx.moveTo(rk.x, rk.y + rk.h); ctx.lineTo(rk.x + rk.w/2, rk.y); ctx.lineTo(rk.x + rk.w, rk.y + rk.h); ctx.fill();
+  });
+
+  ctx.fillStyle = '#eab308'; ctx.fillRect(FINISH_X - 20, WATER_Y - 12, 160, 140);
+  ctx.fillStyle = '#92400e'; ctx.fillRect(FINISH_X + 20, WATER_Y - 36, 40, 24);
+  ctx.fillStyle = '#facc15'; ctx.fillRect(FINISH_X + 36, WATER_Y - 26, 8, 6);
+  ctx.fillStyle = '#fff'; ctx.fillRect(FINISH_X + 80, WATER_Y - 70, 4, 58);
+  ctx.fillStyle = '#22c55e'; ctx.fillRect(FINISH_X + 84, WATER_Y - 70, 28, 16);
+
+  ctx.save();
+  if (sim && boat) {
+    ctx.translate(boat.cx + boat.dx, boat.cy + boat.dy);
+    ctx.rotate(boat.ang);
+    ctx.translate(-boat.cx, -boat.cy);
+  }
+  blocks.forEach(b => drawBlock(b));
+  ctx.restore();
+
+  fire.forEach(f => {
+    f.x += f.vx; f.y += f.vy; f.life--;
+    ctx.fillStyle = f.life > 9 ? '#facc15' : '#ef4444';
+    ctx.fillRect(f.x, f.y, 8, 8);
+  });
+  fire = fire.filter(f => f.life > 0);
+
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.72)';
+  ctx.beginPath(); ctx.moveTo(camX, cv.height);
+  for (let x = Math.floor(camX / 15) * 15; x <= camX + cv.width + 15; x += 15) {
+    ctx.lineTo(x, WATER_Y + Math.sin(x * 0.03 + waveT) * 6);
+  }
+  ctx.lineTo(camX + cv.width, cv.height); ctx.fill();
+  ctx.restore();
+}
+draw();
+</script>
+</body>
+</html>

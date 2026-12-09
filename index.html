@@ -105,6 +105,28 @@
                                         <p>От крошечного нейтрино до гигантских галактик... Крути колёсикo!</p>
                                     </a>
 
+                                    <main>
+                                        <a href="tv.html" class="game-card">
+                                            <div class="icon">📺</div>
+                                            <h3>Ретро-ТВ</h3>
+                                            <p>Переключай безумные каналы... Если барахлит — стукни по экрану!</p>
+                                        </a>
+
+                                        <main>
+                                            <a href="synth.html" class="game-card">
+                                                <div class="icon">🎹</div>
+                                                <h3>Пианино</h3>
+                                                <p>От "До" до "ДО", доробороторопоро</p>
+                                            </a>
+
+                                            <main>
+                                                <a href="lego.html" class="game-card">
+                                                    <div class="icon">⛵</div>
+                                                    <h3>Построй лодку!</h3>
+                                                    <p>Строй!!!</p>
+                                                </a>
+    
+
                 
             <main>
                 <a href="museum.html" class="game-card">
@@ -121,6 +143,71 @@
 
     <script src="script.js"></script>
 </body>
+<div style="max-width:440px;margin:20px auto;background:#1e293b;border:2px solid #38bdf8;border-radius:14px;padding:14px;color:#fff;font-family:sans-serif;box-shadow:0 8px 20px rgba(0,0,0,0.4);">
+    <div style="text-align:center;font-weight:bold;color:#facc15;margin-bottom:10px;font-size:15px;">📊 Статистика Миротеки</div>
+    <table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px;">
+      <tr style="background:#0f172a;color:#94a3b8;">
+        <th style="padding:8px;border:1px solid #334155;">Показатель</th>
+        <th style="padding:8px;border:1px solid #334155;">Количество</th>
+      </tr>
+      <tr>
+        <td style="padding:8px;border:1px solid #334155;">🌍 Всего заходов на сайт</td>
+        <td id="total-visits" style="padding:8px;border:1px solid #334155;font-weight:bold;color:#4ade80;">Загрузка...</td>
+      </tr>
+      <tr>
+        <td style="padding:8px;border:1px solid #334155;">👤 Твои визиты</td>
+        <td id="my-visits" style="padding:8px;border:1px solid #334155;font-weight:bold;color:#38bdf8;">1</td>
+      </tr>
+    </table>
+  </div>
+  
+  <script>
+  (function() {
+    // Считаем личные визиты игрока
+    let my = 0;
+    try { my = parseInt(localStorage.getItem('miroteka_my_visits') || '0') + 0.5; localStorage.setItem('miroteka_my_visits', my); } catch(e) { my = 1; }
+    document.getElementById('my-visits').innerText = my;
+  
+    // Получаем и увеличиваем общий счётчик всех посетителей через бесплатное облако
+    fetch('https://counterapi.dev')
+      .then(r => r.json())
+      .then(data => { document.getElementById('total-visits').innerText = data.count; })
+      .catch(() => { document.getElementById('total-visits').innerText = 'Офлайн (' + my + ')'; });
+  })();
+  </script>
+<div style="max-width:440px;margin:20px auto;background:#1e293b;border:2px solid #38bdf8;border-radius:14px;padding:14px;color:#fff;font-family:sans-serif;box-shadow:0 8px 20px rgba(0,0,0,0.4);">
+  <div style="text-align:center;font-weight:bold;color:#facc15;margin-bottom:10px;font-size:15px;">📊 Статистика Миротеки</div>
+  <table style="width:100%;border-collapse:collapse;text-align:center;font-size:14px;">
+    <tr style="background:#0f172a;color:#94a3b8;">
+      <th style="padding:8px;border:1px solid #334155;">Показатель</th>
+      <th style="padding:8px;border:1px solid #334155;">Количество</th>
+    </tr>
+    <tr>
+      <td style="padding:8px;border:1px solid #334155;">🌍 Всего заходов на сайт</td>
+      <td id="total-visits" style="padding:8px;border:1px solid #334155;font-weight:bold;color:#4ade80;">Загрузка...</td>
+    </tr>
+    <tr>
+      <td style="padding:8px;border:1px solid #334155;">👤 Твои визиты</td>
+      <td id="my-visits" style="padding:8px;border:1px solid #334155;font-weight:bold;color:#38bdf8;">1</td>
+    </tr>
+  </table>
+</div>
+
+<script>
+(function() {
+  // Считаем личные визиты игрока
+  let my = 0;
+  try { my = parseInt(localStorage.getItem('miroteka_my_visits') || '0') + 1; localStorage.setItem('miroteka_my_visits', my); } catch(e) { my = 1; }
+  document.getElementById('my-visits').innerText = my;
+
+  // Получаем и увеличиваем общий счётчик всех посетителей через бесплатное облако
+  fetch('https://counterapi.dev')
+    .then(r => r.json())
+    .then(data => { document.getElementById('total-visits').innerText = data.count; })
+    .catch(() => { document.getElementById('total-visits').innerText = 'Офлайн (' + my + ')'; });
+})();
+</script>
+  
 <script>
     window.showAch = function(id, title, icon) {
       let saved = {};
