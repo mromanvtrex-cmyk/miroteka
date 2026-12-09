@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Масштаб Вселенной — Миротека</title>
+<style>
+  body { background:#05070d; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; height:100vh; overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; user-select:none; }
+  .top { position:fixed; top:16px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:center; z-index:20; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .lvl-badge { background:#1e293b; border:2px solid #38bdf8; padding:8px 14px; border-radius:10px; font-weight:bold; color:#38bdf8; }
+
+  .stage { position:relative; width:340px; height:340px; display:flex; align-items:center; justify-content:center; }
+  .obj-box { position:relative; width:270px; height:270px; display:flex; align-items:center; justify-content:center; transition:transform .3s ease, opacity .25s ease; }
+  .obj-box img { max-width:100%; max-height:100%; object-fit:contain; border-radius:18px; filter:drop-shadow(0 0 22px rgba(56,189,248,0.35)); }
+  #fb { font-size:135px; display:none; filter:drop-shadow(0 0 25px rgba(250,204,21,0.4)); }
+
+  #sat-orbit { display:none; position:absolute; inset:-32px; animation:spin 8s linear infinite; pointer-events:none; }
+  #sat-orbit img { position:absolute; top:0; left:50%; width:54px; transform:translateX(-50%); }
+  @keyframes spin { 100%{transform:rotate(360deg)} }
+
+  #neutrino-cloud { display:none; position:absolute; inset:-40px; pointer-events:none; }
+  .dot { position:absolute; width:8px; height:8px; border-radius:50%; background:#22d3ee; box-shadow:0 0 10px #22d3ee; animation:pulse 1.4s infinite alternate; }
+  @keyframes pulse { 0%{transform:scale(0.6);opacity:0.4} 100%{transform:scale(1.4);opacity:1} }
+
+  .info-bar { margin-top:16px; text-align:center; z-index:10; max-width:520px; padding:0 15px; }
+  .title-row { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:6px; }
+  h2 { margin:0; font-size:25px; color:#facc15; }
+  #wiki-btn { background:#38bdf8; color:#0f172a; border:none; width:30px; height:30px; border-radius:50%; font-weight:900; font-size:17px; cursor:pointer; display:flex; align-items:center; justify-content:center; text-decoration:none; }
+  #wiki-btn:hover { background:#7dd3fc; transform:scale(1.1); }
+  #size-txt { color:#94a3b8; font-size:14px; font-weight:bold; margin-bottom:6px; }
+  #desc-txt { color:#cbd5e1; font-size:14px; min-height:42px; }
+
+  .controls { position:fixed; bottom:22px; display:flex; gap:12px; align-items:center; z-index:20; }
+  button.nav { background:#2563eb; color:#fff; border:none; padding:12px 18px; border-radius:12px; font-size:15px; font-weight:bold; cursor:pointer; }
+  button.nav:disabled { background:#334155; opacity:0.5; cursor:default; }
+  button.mid { background:#475569; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="lvl-badge" id="step-lbl">Масштаб: Человек</div>
+</div>
+
+<div class="stage">
+  <div class="obj-box" id="box">
+    <img id="pic" src="" alt="" onerror="this.style.display='none';document.getElementById('fb').style.display='block';">
+    <div id="fb">🧍</div>
+    <div id="sat-orbit"><img src="sputnik.png" alt="Спутник-1"></div>
+    <div id="neutrino-cloud"></div>
+  </div>
+</div>
+
+<div class="info-bar">
+  <div class="title-row">
+    <h2 id="obj-name">Человек</h2>
+    <a id="wiki-btn" href="https://wikipedia.org" target="_blank" title="Открыть в Википедии">?</a>
+  </div>
+  <div id="size-txt">Размер: ~1.7 метра</div>
+  <div id="desc-txt">Середина Вселенной! Крути колёсико мыши или жми кнопки.</div>
+</div>
+
+<div class="controls">
+  <button class="nav" id="btn-in" onclick="step(-1)">🔍 Приблизить (-)</button>
+  <button class="nav mid" onclick="goMid()">🧍 Человек</button>
+  <button class="nav" id="btn-out" onclick="step(1)">🔭 Отдалить (+)</button>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const ITEMS = [
+  { name:'Нейтрино', img:'', icon:'✨', size:'< 10⁻²⁴ метра', desc:'Самая лёгкая и неуловимая частица. Триллионы нейтрино пролетают сквозь тебя прямо сейчас!', wiki:'Нейтрино' },
+  { name:'Кварк', img:'the-quark.png', icon:'⚛️', size:'~10⁻¹⁸ метра', desc:'Фундаментальные частицы (u и d), из которых собраны протоны и нейтроны. Вокруг роится облако нейтрино!', wiki:'Кварк', cloud:true },
+  { name:'Атом', img:'atom.png', icon:'⚛️', size:'~10⁻¹⁰ метра', desc:'Положительное ядро в центре и отрицательные электроны на орбитах.', wiki:'Атом' },
+  { name:'Молекула воды', img:'Water_molecule.png', icon:'💧', size:'~0.28 нанометра', desc:'H₂O — два атома водорода и один атом кислорода. Основа всей жизни.', wiki:'Вода' },
+  { name:'ДНК', img:'DNA_animation.gif', icon:'🧬', size:'~2.5 нанометра (ширина)', desc:'Живая вращающаяся спираль, в которой записан весь генетический код человека.', wiki:'Дезоксирибонуклеиновая_кислота' },
+  { name:'Хромосома', img:'', icon:'🧬', size:'~5 микрометров', desc:'Плотно упакованная нить ДНК внутри клеточного ядра.', wiki:'Хромосома' },
+  { name:'Клетка крови', img:'blood_cell.png', icon:'🔴', size:'~7.5 микрометров', desc:'Эритроцит — переносит кислород по всему организму.', wiki:'Эритроциты' },
+  { name:'Сердце человека', img:'CG_Heart.gif', icon:'❤️', size:'~12 сантиметров', desc:'Бьющийся мотор внутри груди, перекачивающий кровь каждую секунду.', wiki:'Сердце_человека' },
+  { name:'Человек', img:'human.png', icon:'🧍', size:'~1.7 метра', desc:'Середина между микромиром и бесконечным космосом!', wiki:'Человек' },
+  { name:'Самолёт', img:'', icon:'✈️', size:'~70 метров', desc:'Пассажирский лайнер, поднимающий человека высоко к облакам.', wiki:'Самолёт' },
+  { name:'Облако', img:'', icon:'☁️', size:'~5 километров', desc:'Гигантское скопление мельчайших капель воды в атмосфере.', wiki:'Облако' },
+  { name:'Земля и Спутник-1', img:'EarthNASA.png', icon:'🌍', size:'12 742 км', desc:'Наша родная планета, вокруг которой вращается первый искусственный спутник!', wiki:'Земля', sat:true },
+  { name:'Юпитер', img:'jupiter.png', icon:'🪐', size:'139 820 км', desc:'Самая большая планета Солнечной системы с Большим красным пятном.', wiki:'Юпитер' },
+  { name:'Проксима Центавра', img:'ProximaC.png', icon:'🔴', size:'~214 000 км', desc:'Ближайшая к Солнцу звезда — красный карлик.', wiki:'Проксима_Центавра' },
+  { name:'Солнце', img:'', icon:'☀️', size:'1.39 млн км', desc:'Наша звезда, внутри которой поместилось бы 1.3 миллиона Земель.', wiki:'Солнце' },
+  { name:'Альдебаран', img:'Aldebaran.png', icon:'🟠', size:'~61 млн км', desc:'Оранжевый гигант в созвездии Тельца — в 44 раза больше Солнца.', wiki:'Альдебаран' },
+  { name:'Бетельгейзе', img:'Betelgeuse.png', icon:'🔥', size:'~1.2 млрд км', desc:'Красный сверхгигант, способный поглотить орбиту Юпитера.', wiki:'Бетельгейзе' },
+  { name:'Чёрная дыра', img:'BH.png', icon:'🕳️', size:'Горизонт событий', desc:'Сверхмассивный объект, гравитацию которого не может преодолеть даже свет.', wiki:'Чёрная_дыра' },
+  { name:'Млечный Путь', img:'Milky_Way.png', icon:'🌀', size:'~100 000 световых лет', desc:'Наша родная спиральная галактика, содержащая сотни миллиардов звёзд.', wiki:'Млечный_Путь' },
+  { name:'Галактика Андромеды', img:'Andromeda.png', icon:'🌌', size:'~220 000 световых лет', desc:'Ближайшая к Млечному Пути крупная галактика-соседка.', wiki:'Галактика_Андромеды' },
+  { name:'Галактика IC 1101', img:'IC.png', icon:'🌌', size:'~6 миллионов световых лет', desc:'Гигантская сверхгалактика — содержит около 100 триллионов звёзд!', wiki:'IC_1101' }
+];
+
+let idx = 8;
+const cloud = document.getElementById('neutrino-cloud');
+for(let i=0; i<24; i++) {
+  const d = document.createElement('div'); d.className = 'dot';
+  d.style.left = (10 + Math.random()*80) + '%'; d.style.top = (10 + Math.random()*80) + '%';
+  d.style.animationDelay = (Math.random()*1.4) + 's'; cloud.appendChild(d);
+}
+
+function render(dir = 0) {
+  const box = document.getElementById('box');
+  box.style.transform = dir > 0 ? 'scale(0.6)' : (dir < 0 ? 'scale(1.4)' : 'scale(1)');
+  box.style.opacity = '0.2';
+
+  setTimeout(() => {
+    const it = ITEMS[idx];
+    const pic = document.getElementById('pic'), fb = document.getElementById('fb');
+    fb.innerText = it.icon;
+    if (it.img) { pic.style.display = 'block'; fb.style.display = 'none'; pic.src = it.img; }
+    else { pic.style.display = 'none'; fb.style.display = 'block'; }
+
+    document.getElementById('obj-name').innerText = it.name;
+    document.getElementById('step-lbl').innerText = `${idx + 1}/${ITEMS.length}: ${it.name}`;
+    document.getElementById('size-txt').innerText = 'Размер: ' + it.size;
+    document.getElementById('desc-txt').innerText = it.desc;
+    document.getElementById('wiki-btn').href = 'https://wikipedia.org' + encodeURIComponent(it.wiki);
+
+    document.getElementById('sat-orbit').style.display = it.sat ? 'block' : 'none';
+    cloud.style.display = it.cloud ? 'block' : 'none';
+
+    document.getElementById('btn-in').disabled = (idx === 0);
+    document.getElementById('btn-out').disabled = (idx === ITEMS.length - 1);
+    if (idx === 0) window.showAch('scale_micro', 'Повелитель микромира', '🔬');
+    if (idx === ITEMS.length - 1) window.showAch('scale_macro', 'Край Вселенной', '🌌');
+
+    box.style.transform = 'scale(1)';
+    box.style.opacity = '1';
+  }, 160);
+}
+
+function step(d) { const n = idx + d; if (n >= 0 && n < ITEMS.length) { idx = n; render(d); } }
+function goMid() { idx = 8; render(0); }
+
+let wheelLock = false;
+window.addEventListener('wheel', e => {
+  if (wheelLock) return;
+  wheelLock = true;
+  step(e.deltaY > 0 ? 1 : -1);
+  setTimeout(() => wheelLock = false, 280);
+});
+
+render();
+</script>
+</body>
+</html>
