@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>MiroNet.mt — Пиксель-NFT Студия</title>
+<style>
+  body { background:#090d16; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; padding:15px; display:flex; flex-direction:column; align-items:center; user-select:none; }
+  .top { width:100%; max-width:780px; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:9px 14px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .bal { background:#1e293b; border:2px solid #facc15; color:#facc15; padding:8px 14px; border-radius:10px; font-weight:900; }
+  .rate-box { background:#1e293b; border:2px solid #38bdf8; padding:6px 12px; border-radius:10px; font-family:monospace; font-weight:bold; font-size:13px; display:flex; align-items:center; gap:8px; }
+
+  .main { display:grid; grid-template-columns:280px 1fr; gap:18px; max-width:780px; width:100%; }
+  @media(max-width:650px){ .main{ grid-template-columns:1fr; } }
+
+  .studio, .market { background:#111827; border:2px solid #334155; border-radius:16px; padding:16px; }
+  h2 { margin:0 0 10px; font-size:18px; color:#38bdf8; }
+  .pal { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .col { width:26px; height:26px; border-radius:6px; border:2px solid transparent; cursor:pointer; }
+  .col.act { border-color:#fff; transform:scale(1.15); }
+  .rgb-bar { display:flex; align-items:center; gap:8px; margin-bottom:10px; background:#1e293b; padding:6px 10px; border-radius:8px; border:1px solid #334155; font-size:12px; }
+  canvas#cv { background:#1e293b; border:3px solid #475569; border-radius:10px; cursor:crosshair; display:block; margin:0 auto 10px; }
+  canvas#chart { background:#0f172a; border:1px solid #334155; border-radius:8px; width:100%; height:54px; display:block; margin-bottom:12px; }
+  input[type=text] { width:100%; box-sizing:border-box; background:#1e293b; border:2px solid #475569; color:#fff; padding:8px 10px; border-radius:8px; margin-bottom:10px; font-weight:bold; }
+  button { background:#2563eb; color:#fff; border:none; padding:9px 14px; border-radius:8px; font-weight:bold; cursor:pointer; width:100%; margin-bottom:6px; }
+  button.mint { background:linear-gradient(90deg,#ec4899,#8b5cf6); font-size:15px; }
+  button.sec { background:#334155; font-size:12px; }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(145px, 1fr)); gap:10px; max-height:380px; overflow-y:auto; padding-right:4px; }
+  .card { background:#1e293b; border:2px solid #334155; border-radius:12px; padding:10px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; }
+  .card.mine { border-color:#4ade80; }
+  .card img { width:100%; aspect-ratio:1; image-rendering:pixelated; border-radius:8px; background:#0f172a; margin-bottom:6px; }
+  .c-name { font-weight:bold; font-size:13px; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c-hash { font-family:monospace; font-size:10px; color:#94a3b8; margin-bottom:6px; }
+  .c-btn { font-size:12px; padding:6px; margin:0; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="rate-box">
+    <span>📈 Курс: 1 MR$ = <b id="rate-val" style="color:#4ade80">50 ₽</b></span>
+    <span id="rate-diff" style="color:#4ade80">(+0%)</span>
+  </div>
+  <div class="bal" id="bal">💰 100 MR$</div>
+</div>
+
+<div class="main">
+  <div class="studio">
+    <h2>🎨 Создать NFT</h2>
+    <div class="pal" id="pal"></div>
+    <div class="rgb-bar">
+      <span>🎨 RGB:</span>
+      <input type="color" id="rgb-pick" value="#ef4444" oninput="setRGB(this.value)" style="width:42px;height:26px;border:none;background:none;cursor:pointer;">
+      <span id="rgb-txt" style="font-family:monospace;color:#38bdf8;">rgb(239, 68, 68)</span>
+    </div>
+    <canvas id="cv" width="224" height="224"></canvas>
+    <input type="text" id="nft-name" placeholder="Название шедевра..." maxlength="18">
+    <button class="mint" onclick="mintNFT()">🚀 Выложить в mironet.mt</button>
+    <button class="sec" onclick="clearPad()">Очистить холст</button>
+  </div>
+
+  <div class="market">
+    <h2>📊 Биржа mironet.mt (Живой курс MR$)</h2>
+    <canvas id="chart" width="420" height="54"></canvas>
+    <div class="cards" id="feed"></div>
+  </div>
+</div>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d'), G = 8, S = 28;
+const COLS = new Array('#ef4444','#facc15','#22c55e','#38bdf8','#a855f7','#ec4899','#f8fafc','#1e293b');
+let curCol = COLS[0], drawing = false;
+let coins = parseInt(localStorage.getItem('mironet_coins') || '100');
+let rate = 50, history = new Array(46, 48, 47, 51, 49, 53, 50);
+
+const pal = document.getElementById('pal');
+COLS.forEach((c, i) => {
+  const b = document.createElement('div');
+  b.className = 'col' + (i === 0 ? ' act' : '');
+  b.style.background = c;
+  b.onclick = () => { document.getElementById('rgb-pick').value = c; setRGB(c); b.classList.add('act'); };
+  pal.appendChild(b);
+});
+
+function setRGB(hex) {
+  curCol = hex;
+  document.querySelectorAll('.col').forEach(x => x.classList.remove('act'));
+  const r = parseInt(hex.slice(1,3), 16), g = parseInt(hex.slice(3,5), 16), b = parseInt(hex.slice(5,7), 16);
+  document.getElementById('rgb-txt').innerText = `rgb(${r}, ${g}, ${b})`;
+}
+
+function clearPad() {
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  for (let i = 0; i <= G; i++) {
+    ctx.beginPath(); ctx.moveTo(i*S,0); ctx.lineTo(i*S,cv.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,i*S); ctx.lineTo(cv.width,i*S); ctx.stroke();
+  }
+}
+clearPad();
+
+function paint(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / S) * S;
+  const y = Math.floor((e.clientY - r.top) / S) * S;
+  if (x < 0 || y < 0 || x >= cv.width || y >= cv.height) return;
+  ctx.fillStyle = curCol; ctx.fillRect(x + 1, y + 1, S - 2, S - 2);
+}
+cv.onpointerdown = e => { drawing = true; paint(e); };
+cv.onpointermove = e => { if (drawing) paint(e); };
+window.onpointerup = () => { drawing = false; };
+
+function makeBotArt(seedCol) {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#0f172a'; g.fillRect(0,0,64,64);
+  g.fillStyle = seedCol;
+  for (let y = 1; y < 7; y++) for (let x = 1; x < 4; x++) {
+    if (Math.random() > 0.4) { g.fillRect(x*8, y*8, 8, 8); g.fillRect((7-x)*8, y*8, 8, 8); }
+  }
+  return c.toDataURL();
+}
+
+let market = JSON.parse(localStorage.getItem('mironet_items') || 'null') || new Array(
+  { id:1, name:'Кибер-Кот #01', base:40, owner:'bot', img:makeBotArt('#facc15'), hash:'0x8A1.mt' },
+  { id:2, name:'Космо-Кварк', base:65, owner:'bot', img:makeBotArt('#38bdf8'), hash:'0x4F9.mt' },
+  { id:3, name:'Золотой Пельмень', base:110, owner:'bot', img:makeBotArt('#ec4899'), hash:'0x777.mt' }
+);
+
+function getPrice(it) {
+  return Math.max(5, Math.round((it.base || it.price || 40) * (rate / 50)));
+}
+
+function drawChart() {
+  const ch = document.getElementById('chart'), g = ch.getContext('2d');
+  g.clearRect(0, 0, ch.width, ch.height);
+  const up = history[history.length - 1] >= history[history.length - 2];
+  g.strokeStyle = up ? '#4ade80' : '#ef4444';
+  g.lineWidth = 2.5;
+  g.beginPath();
+  history.forEach((v, i) => {
+    const x = (i / (history.length - 1)) * (ch.width - 20) + 10;
+    const y = ch.height - 8 - ((v - 10) / 140) * (ch.height - 16);
+    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  });
+  g.stroke();
+}
+
+setInterval(() => {
+  const old = rate;
+  const delta = Math.floor((Math.random() - 0.48) * 16);
+  rate = Math.max(12, Math.min(145, rate + delta));
+  history.push(rate);
+  if (history.length > 18) history.shift();
+
+  const pct = Math.round(((rate - old) / old) * 100);
+  const up = pct >= 0;
+  const rv = document.getElementById('rate-val'), rd = document.getElementById('rate-diff');
+  rv.innerText = rate + ' ₽';
+  rv.style.color = up ? '#4ade80' : '#ef4444';
+  rd.innerText = `(${up ? '+' : ''}${pct}%)`;
+  rd.style.color = up ? '#4ade80' : '#ef4444';
+
+  drawChart();
+  render();
+}, 3000);
+
+function saveAll() {
+  localStorage.setItem('mironet_coins', coins);
+  localStorage.setItem('mironet_items', JSON.stringify(market));
+  document.getElementById('bal').innerText = `💰 ${coins} MR$`;
+  if (coins >= 250) window.showAch('nft_whale', 'Крипто-кит MiroNet', '🐋');
+}
+
+function mintNFT() {
+  const name = document.getElementById('nft-name').value.trim() || ('Арт #' + Math.floor(100 + Math.random()*899));
+  const hash = '0x' + Math.random().toString(16).slice(2, 6).toUpperCase() + '.mt';
+  const base = 30 + Math.floor(Math.random() * 50);
+  market.unshift({ id:Date.now(), name, base, owner:'me', img:cv.toDataURL(), hash });
+  document.getElementById('nft-name').value = '';
+  window.showAch('nft_mint', 'Создатель токена', '💎');
+  saveAll(); render();
+}
+
+function trade(id) {
+  const it = market.find(x => x.id === id);
+  if (!it) return;
+  const p = getPrice(it);
+  if (it.owner === 'me') {
+    coins += p;
+    it.owner = 'bot';
+    it.base = Math.round((it.base || 40) * 1.15);
+  } else {
+    if (coins < p) { alert('Недостаточно MR$! Дождись падения курса или продай свой NFT!'); return; }
+    coins -= p;
+    it.owner = 'me';
+  }
+  saveAll(); render();
+}
+
+function render() {
+  const feed = document.getElementById('feed'); feed.innerHTML = '';
+  market.forEach(it => {
+    const mine = it.owner === 'me';
+    const p = getPrice(it);
+    const d = document.createElement('div');
+    d.className = 'card' + (mine ? ' mine' : '');
+    d.innerHTML = `
+      <img src="${it.img}">
+      <div class="c-name">${it.name}</div>
+      <div class="c-hash">${it.hash} • ${mine ? 'Твой' : 'В сети'}</div>
+      <button class="c-btn" style="background:${mine ? '#16a34a' : '#2563eb'}" onclick="trade(${it.id})">
+        ${mine ? 'Продать: ' + p + ' MR$' : 'Купить: ' + p + ' MR$'}
+      </button>`;
+    feed.appendChild(d);
+  });
+}
+
+drawChart(); saveAll(); render();
+</script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>3D/4D/5D-Музей Кандинского — Миротека</title>
+<style>
+  body { background:#0b0e17; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; overflow:hidden; user-select:none; }
+  .top { position:fixed; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; z-index:20; pointer-events:none; gap:8px; flex-wrap:wrap; }
+  .top > * { pointer-events:auto; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:8px 13px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .badge { background:#1e293b; border:2px solid #facc15; color:#facc15; padding:7px 13px; border-radius:10px; font-weight:bold; font-size:13px; }
+  
+  #edit-bar { display:none; position:fixed; top:58px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.94); border:2px solid #38bdf8; border-radius:12px; padding:8px 12px; gap:8px; align-items:center; flex-wrap:wrap; z-index:20; font-size:12px; }
+  #edit-bar input[type=range] { width:65px; accent-color:#38bdf8; }
+
+  .panel { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:7px; flex-wrap:wrap; justify-content:center; background:rgba(15,23,42,0.92); padding:9px 12px; border-radius:14px; border:2px solid #334155; z-index:20; max-width:96vw; }
+  button, select, input[type=color] { background:#1e293b; color:#fff; border:2px solid #475569; padding:6px 10px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px; }
+  button.add { background:#2563eb; border-color:#38bdf8; }
+  button.snap { background:#16a34a; border-color:#4ade80; }
+  button.clr { background:#dc2626; border-color:#f87171; }
+  canvas { display:block; cursor:grab; touch-action:none; transition:filter .12s; }
+  canvas:active { cursor:grabbing; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="badge" id="hall-name">🏛 Зал 1: Композиция VIII (3D)</div>
+</div>
+
+<div id="edit-bar">
+  <b style="color:#38bdf8" id="ed-lbl">Фигура #1:</b>
+  <span>Цвет:</span><input type="color" id="ed-col" oninput="updObj()" style="width:30px;height:26px;padding:1px;">
+  <span>Размер:</span><input type="range" id="ed-s" min="15" max="90" oninput="updObj()">
+  <span>X:</span><input type="range" id="ed-x" min="-150" max="150" oninput="updObj()">
+  <span>Y:</span><input type="range" id="ed-y" min="-120" max="100" oninput="updObj()">
+  <span>Z:</span><input type="range" id="ed-z" min="-150" max="150" oninput="updObj()">
+  <button class="clr" onclick="delObj()">🗑 Удалить</button>
+</div>
+
+<div class="panel">
+  <select id="hall-sel" onchange="loadHall(this.value)">
+    <option value="comp">🏛 Зал 1: Композиция VIII</option>
+    <option value="circles">🔮 Зал 2: Несколько кругов</option>
+    <option value="4d">🌌 Зал 4D: Тессеракт</option>
+    <option value="5d">🌀 Зал 5D: Пентеракт</option>
+    <option value="empty">🎨 Пустой подиум</option>
+  </select>
+  <select id="shape-type">
+    <option value="cube">🧊 3D-Куб</option>
+    <option value="pyr">🔺 Пирамида</option>
+    <option value="oct">💎 Кристалл</option>
+    <option value="ring">⭕ Кольцо</option>
+    <option value="tess">🌌 4D-Тессеракт</option>
+    <option value="pent">🌀 5D-Пентеракт</option>
+  </select>
+  <input type="color" id="obj-col" value="#facc15" style="width:32px;height:30px;padding:1px;">
+  <button class="add" onclick="addShape()">➕ Добавить</button>
+  <button onclick="nextObj()">🎯 Выбрать</button>
+  <button onclick="autoSpin=!autoSpin">🔄 Вращение</button>
+  <button class="snap" onclick="takePhoto()">📸 Снимок</button>
+  <button class="clr" onclick="objs=new Array();selIdx=-1;syncEdit()">🗑 Всё</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+let objs = new Array(), selIdx = -1, rotY = 0.5, rotX = 0.25, wAng = 0, autoSpin = true, drag = false, lx = 0, ly = 0;
+
+function makeHyperCube(dim, s) {
+  const v = new Array(), e = new Array(), total = 1 << dim;
+  for (let i = 0; i < total; i++) {
+    const pt = new Array(5).fill(0);
+    for (let d = 0; d < dim; d++) pt[d] = (i & (1 << d) ? 1 : -1) * s;
+    v.push(pt);
+    for (let b = 0; b < dim; b++) if (!(i & (1 << b))) e.push(new Array(i, i | (1 << b)));
+  }
+  return { v, e, dim };
+}
+
+function makeMesh(type, s) {
+  if (type === 'pent') return makeHyperCube(5, s * 0.85);
+  if (type === 'tess') return makeHyperCube(4, s);
+  if (type === 'cube') return makeHyperCube(3, s);
+  if (type === 'pyr') {
+    const v = new Array(new Array(0,-s*1.3,0,0,0),new Array(-s,s,-s,0,0),new Array(s,s,-s,0,0),new Array(s,s,s,0,0),new Array(-s,s,s,0,0));
+    const e = new Array(new Array(0,1),new Array(0,2),new Array(0,3),new Array(0,4),new Array(1,2),new Array(2,3),new Array(3,4),new Array(4,1));
+    return { v, e, dim: 3 };
+  }
+  if (type === 'oct') {
+    const v = new Array(new Array(0,-s*1.3,0,0,0),new Array(0,s*1.3,0,0,0),new Array(-s,0,0,0,0),new Array(s,0,0,0,0),new Array(0,0,-s,0,0),new Array(0,0,s,0,0));
+    const e = new Array(new Array(0,2),new Array(0,3),new Array(0,4),new Array(0,5),new Array(1,2),new Array(1,3),new Array(1,4),new Array(1,5),new Array(2,4),new Array(4,3),new Array(3,5),new Array(5,2));
+    return { v, e, dim: 3 };
+  }
+  const v = new Array(), e = new Array(), seg = 14;
+  for (let i = 0; i < seg; i++) {
+    const a = (i / seg) * Math.PI * 2;
+    v.push(new Array(Math.cos(a)*s*1.2, Math.sin(a)*s*1.2, 0, 0, 0));
+    e.push(new Array(i, (i + 1) % seg));
+  }
+  return { v, e, dim: 3 };
+}
+
+function syncEdit() {
+  const bar = document.getElementById('edit-bar');
+  if (selIdx < 0 || selIdx >= objs.length) { bar.style.display = 'none'; return; }
+  const o = objs[selIdx];
+  bar.style.display = 'flex';
+  document.getElementById('ed-lbl').innerText = `Фигура #${selIdx + 1}:`;
+  document.getElementById('ed-col').value = o.col;
+  document.getElementById('ed-s').value = o.s;
+  document.getElementById('ed-x').value = o.x;
+  document.getElementById('ed-y').value = o.y;
+  document.getElementById('ed-z').value = o.z;
+}
+
+function updObj() {
+  if (selIdx < 0 || selIdx >= objs.length) return;
+  const o = objs[selIdx];
+  o.col = document.getElementById('ed-col').value;
+  o.s = parseFloat(document.getElementById('ed-s').value);
+  o.x = parseFloat(document.getElementById('ed-x').value);
+  o.y = parseFloat(document.getElementById('ed-y').value);
+  o.z = parseFloat(document.getElementById('ed-z').value);
+}
+
+function delObj() {
+  if (selIdx < 0) return;
+  objs.splice(selIdx, 1);
+  selIdx = objs.length ? 0 : -1;
+  syncEdit();
+}
+
+function nextObj() {
+  if (!objs.length) return;
+  selIdx = (selIdx + 1) % objs.length;
+  syncEdit();
+}
+
+function loadHall(h) {
+  objs = new Array(); selIdx = -1; syncEdit();
+  window.showAch('kandinsky_visit', 'Ценитель авангарда', '🏛');
+  if (h === 'comp') {
+    document.getElementById('hall-name').innerText = '🏛 Зал 1: Композиция VIII (3D)';
+    objs.push({ type:'pyr', x:-70, y:10, z:0, s:48, col:'#ef4444' });
+    objs.push({ type:'cube', x:65, y:20, z:30, s:40, col:'#38bdf8' });
+    objs.push({ type:'ring', x:0, y:-45, z:-20, s:58, col:'#facc15' });
+    objs.push({ type:'oct', x:15, y:35, z:-45, s:36, col:'#a855f7' });
+  } else if (h === 'circles') {
+    document.getElementById('hall-name').innerText = '🔮 Зал 2: Несколько кругов (3D)';
+    const cols = new Array('#ef4444','#facc15','#38bdf8','#ec4899','#22c55e');
+    for (let i = 0; i < 6; i++) objs.push({ type:'ring', x:(i-2.5)*38, y:Math.sin(i)*40, z:(i%2===0?35:-35), s:28 + i*7, col:cols[i%cols.length] });
+  } else if (h === '4d') {
+    document.getElementById('hall-name').innerText = '🌌 Зал 4D: Тессеракт (Гиперкуб)';
+    objs.push({ type:'tess', x:0, y:-10, z:0, s:58, col:'#c084fc' });
+    window.showAch('kandinsky_4d', 'Покоритель 4-го измерения', '🌌');
+  } else if (h === '5d') {
+    document.getElementById('hall-name').innerText = '🌀 Зал 5D: Пентеракт (5-мерный куб)';
+    objs.push({ type:'pent', x:0, y:-10, z:0, s:62, col:'#22d3ee' });
+    window.showAch('kandinsky_5d', 'Разум 5-го измерения', '🌀');
+  } else {
+    document.getElementById('hall-name').innerText = '🎨 Пустой подиум';
+  }
+}
+
+function addShape() {
+  const type = document.getElementById('shape-type').value;
+  const col = document.getElementById('obj-col').value;
+  objs.push({ type, col, x:Math.round((Math.random()-0.5)*140), y:Math.round((Math.random()-0.5)*100), z:Math.round((Math.random()-0.5)*120), s:38 });
+  selIdx = objs.length - 1;
+  syncEdit();
+  window.showAch('kandinsky_create', '3D-скульптор Кандинского', '🧊');
+  if (type === 'tess') window.showAch('kandinsky_4d', 'Покоритель 4-го измерения', '🌌');
+  if (type === 'pent') window.showAch('kandinsky_5d', 'Разум 5-го измерения', '🌀');
+}
+
+function takePhoto() {
+  const snap = document.createElement('canvas');
+  snap.width = cv.width; snap.height = cv.height;
+  const g = snap.getContext('2d');
+  g.drawImage(cv, 0, 0);
+  g.strokeStyle = '#facc15'; g.lineWidth = 8;
+  g.strokeRect(4, 4, snap.width - 8, snap.height - 8);
+  g.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  g.fillRect(16, snap.height - 46, 310, 32);
+  g.fillStyle = '#facc15'; g.font = 'bold 14px sans-serif';
+  g.fillText('🏛 Миротека • 3D/4D/5D Музей Кандинского', 26, snap.height - 25);
+
+  cv.style.filter = 'brightness(2.2)';
+  setTimeout(() => cv.style.filter = 'none', 140);
+
+  const a = document.createElement('a');
+  a.download = 'miroteka-5d-art.png';
+  a.href = snap.toDataURL('image/png');
+  a.click();
+  window.showAch('kandinsky_photo', 'Музейный фотограф', '📸');
+}
+
+function projectND(pt, ox, oy, oz, dim) {
+  let x = pt.at(0), y = pt.at(1), z = pt.at(2), w = pt.at(3) || 0, v = pt.at(4) || 0;
+  if (dim >= 5) {
+    const cv5 = Math.cos(wAng * 0.8), sv5 = Math.sin(wAng * 0.8);
+    const ny = y * cv5 - v * sv5, nv = y * sv5 + v * cv5;
+    y = ny; v = nv;
+    const f5 = 160 / (160 - v);
+    x *= f5; y *= f5; z *= f5; w *= f5;
+  }
+  if (dim >= 4) {
+    const cw = Math.cos(wAng), sw = Math.sin(wAng);
+    const nx = x * cw - w * sw, nw = x * sw + w * cw;
+    x = nx; w = nw;
+    const f4 = 150 / (150 - w);
+    x *= f4; y *= f4; z *= f4;
+  }
+  x += ox; y += oy; z += oz;
+  const cy = Math.cos(rotY), sy = Math.sin(rotY);
+  const cx = Math.cos(rotX), sx = Math.sin(rotX);
+  const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+  const y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx;
+  const fov = 450 / (450 + z2);
+  return { x: cv.width / 2 + x1 * fov, y: cv.height / 2 + y2 * fov };
+}
+
+cv.onpointerdown = e => {
+  drag = true; lx = e.clientX; ly = e.clientY;
+  objs.forEach((o, i) => {
+    const c = projectND(new Array(0,0,0,0,0), o.x, o.y, o.z, 3);
+    if (Math.hypot(e.clientX - c.x, e.clientY - c.y) < 32) { selIdx = i; syncEdit(); }
+  });
+};
+window.onpointerup = () => { drag = false; };
+cv.onpointermove = e => {
+  if (!drag) return;
+  rotY += (e.clientX - lx) * 0.008;
+  rotX += (e.clientY - ly) * 0.008;
+  lx = e.clientX; ly = e.clientY;
+};
+
+function loop() {
+  ctx.fillStyle = '#0b0e17';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  if (autoSpin && !drag) rotY += 0.007;
+  wAng += 0.022;
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+  ctx.lineWidth = 1;
+  for (let g = -180; g <= 180; g += 45) {
+    const a1 = projectND(new Array(g, 110, -180, 0, 0), 0,0,0,3), a2 = projectND(new Array(g, 110, 180, 0, 0), 0,0,0,3);
+    ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+    const b1 = projectND(new Array(-180, 110, g, 0, 0), 0,0,0,3), b2 = projectND(new Array(180, 110, g, 0, 0), 0,0,0,3);
+    ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+  }
+
+  objs.forEach((o, i) => {
+    const mesh = makeMesh(o.type, o.s);
+    const pts = mesh.v.map(pt => projectND(pt, o.x, o.y, o.z, mesh.dim));
+    const active = (i === selIdx);
+    ctx.strokeStyle = active ? '#ffffff' : o.col;
+    ctx.lineWidth = active ? 3.5 : (mesh.dim === 5 ? 1.6 : 2.5);
+    ctx.shadowColor = o.col;
+    ctx.shadowBlur = active ? 18 : 10;
+    mesh.e.forEach(pair => {
+      const p1 = pts[pair.at(0)], p2 = pts[pair.at(1)];
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    });
+    ctx.shadowBlur = 0;
+
+    const center = projectND(new Array(0,0,0,0,0), o.x, o.y, o.z, 3);
+    ctx.fillStyle = active ? '#facc15' : o.col;
+    ctx.beginPath(); ctx.arc(center.x, center.y, active ? 6 : 4, 0, Math.PI*2); ctx.fill();
+  });
+
+  requestAnimationFrame(loop);
+}
+
+loadHall('comp');
+loop();
+</script>
+</body>
+</html>

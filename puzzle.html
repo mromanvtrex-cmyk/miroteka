@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Пазлы — Миротека</title>
+<style>
+  body { background:#090d16; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; padding:15px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; box-sizing:border-box; user-select:none; overflow:hidden; }
+  .top { position:fixed; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; z-index:20; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:9px 14px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .right-top { display:flex; gap:8px; align-items:center; }
+  .hud { background:#1e293b; border:2px solid #38bdf8; color:#38bdf8; padding:8px 14px; border-radius:10px; font-weight:bold; font-size:14px; }
+  h1 { margin:36px 0 10px; font-size:22px; color:#facc15; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:10px; max-width:650px; z-index:10; }
+  select, button, .up-btn { background:#1e293b; color:#fff; border:2px solid #475569; padding:7px 11px; border-radius:10px; font-weight:bold; cursor:pointer; font-size:13px; display:inline-flex; align-items:center; gap:5px; }
+  .up-btn { background:#7e22ce; border-color:#c084fc; }
+  button.go { background:#2563eb; border-color:#38bdf8; }
+  canvas { background:#111827; border:3px solid #334155; border-radius:16px; box-shadow:0 15px 35px #000; cursor:grab; touch-action:none; }
+  canvas:active { cursor:grabbing; }
+
+  body.min .back, body.min .hud, body.min h1, body.min .bar { display:none !important; }
+  body.min canvas { border-color:transparent; box-shadow:none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="right-top">
+    <div class="hud" id="moves">Собрано: 0 / 9</div>
+    <button onclick="toggleMin()" id="min-btn">👁 Минимум</button>
+  </div>
+</div>
+
+<h1>🧩 Пазлы: Перетаскивай детали в рамку!</h1>
+
+<div class="bar">
+  <label class="up-btn">📁 Фото<input type="file" accept="image/*" style="display:none" onchange="loadUserFile(this)"></label>
+  <select id="pic-sel" onchange="init()">
+    <option value="art">🎨 Космо-Арт</option>
+    <option value="EarthNASA.png">🌍 Земля</option>
+    <option value="jupiter.png">🪐 Юпитер</option>
+    <option value="Andromeda.png">🌌 Андромеда</option>
+    <option value="IC.png">✨ IC 1101</option>
+  </select>
+  <select id="shape-sel" onchange="draw()">
+    <option value="jigsaw">🧩 Форма: Классический пазл</option>
+    <option value="round">🟣 Форма: Плитки</option>
+    <option value="square">⬜ Форма: Квадраты</option>
+  </select>
+  <select id="size-sel" onchange="init()">
+    <option value="3">3 × 3 (9 шт.)</option>
+    <option value="4">4 × 4 (16 шт.)</option>
+  </select>
+  <button onclick="showHint=!showHint;draw()">🖼 Фон-подсказка</button>
+  <button class="go" onclick="startBoard()">🔀 Разбросать</button>
+</div>
+
+<canvas id="cv" width="660" height="420"></canvas>
+
+<script>
+window.showAch = function(id, title, icon) {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
+  if (saved[id]) return;
+  saved[id] = true;
+  try { localStorage.setItem('miroteka_ach', JSON.stringify(saved)); } catch(e) {}
+  const t = document.createElement('div');
+  t.innerHTML = `<span style="font-size:26px">${icon}</span><div><b style="color:#facc15;font-size:11px;display:block">ДОСТИЖЕНИЕ ПОЛУЧЕНО!</b><b style="color:#fff;font-size:14px">${title}</b></div>`;
+  t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:3px solid #facc15;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;z-index:99999;font-family:sans-serif;box-shadow:0 8px 20px #000;';
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const IMG_SIZE = 270, BOARD_X = 195, BOARD_Y = 75;
+let N = 3, pieces = new Array(), drag = null, offX = 0, offY = 0, showHint = true, curImg = null, hEdges = new Array(), vEdges = new Array();
+
+function makeDefaultImg() {
+  const c = document.createElement('canvas'); c.width = IMG_SIZE; c.height = IMG_SIZE;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, IMG_SIZE, IMG_SIZE);
+  grd.addColorStop(0, '#1e1b4b'); grd.addColorStop(0.5, '#7e22ce'); grd.addColorStop(1, '#0284c7');
+  g.fillStyle = grd; g.fillRect(0, 0, IMG_SIZE, IMG_SIZE);
+  g.fillStyle = '#facc15'; g.beginPath(); g.arc(135, 135, 64, 0, Math.PI*2); g.fill();
+  g.strokeStyle = '#38bdf8'; g.lineWidth = 9;
+  g.beginPath(); g.ellipse(135, 135, 112, 32, -0.35, 0, Math.PI*2); g.stroke();
+  return c;
+}
+const DEF_IMG = makeDefaultImg();
+
+function toggleMin() {
+  document.body.classList.toggle('min');
+  document.getElementById('min-btn').innerText = document.body.classList.contains('min') ? '👁 Вернуть кнопки' : '👁 Минимум';
+}
+
+function loadUserFile(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = IMG_SIZE; c.height = IMG_SIZE;
+      const side = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, IMG_SIZE, IMG_SIZE);
+      curImg = c; startBoard();
+    };
+    img.src = e.target.result;
+  };
+  r.readAsDataURL(f);
+}
+
+function init() {
+  const val = document.getElementById('pic-sel').value;
+  if (val === 'art') { curImg = DEF_IMG; startBoard(); }
+  else {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = IMG_SIZE; c.height = IMG_SIZE;
+      c.getContext('2d').drawImage(img, 0, 0, IMG_SIZE, IMG_SIZE);
+      curImg = c; startBoard();
+    };
+    img.onerror = () => { curImg = DEF_IMG; startBoard(); };
+    img.src = val;
+  }
+}
+
+function startBoard() {
+  N = parseInt(document.getElementById('size-sel').value);
+  const s = IMG_SIZE / N;
+  pieces = new Array();
+
+  // Генерируем согласованные замки: у соседа справа ровно обратный вырез, поэтому стык 100% без дырок!
+  hEdges = Array.from({length: N + 1}, () => Array.from({length: N}, () => Math.random() < 0.5 ? 1 : -1));
+  vEdges = Array.from({length: N}, () => Array.from({length: N + 1}, () => Math.random() < 0.5 ? 1 : -1));
+
+  for (let r = 0; r < N; r++) {
+    for (let c = 0; c < N; c++) {
+      const tx = BOARD_X + c * s, ty = BOARD_Y + r * s;
+      // Разбрасываем детали слева и справа от центральной рамки
+      const leftSide = Math.random() < 0.5;
+      const rx = leftSide ? (20 + Math.random() * (BOARD_X - s - 30)) : (BOARD_X + IMG_SIZE + 15 + Math.random() * (cv.width - BOARD_X - IMG_SIZE - s - 25));
+      const ry = 25 + Math.random() * (cv.height - s - 50);
+      pieces.push({ r, c, tx, ty, x: rx, y: ry, locked: false });
+    }
+  }
+  updateHud();
+  draw();
+}
+
+function updateHud() {
+  const done = pieces.filter(p => p.locked).length;
+  document.getElementById('moves').innerText = `Собрано: ${done} / ${N * N}`;
+  if (done === N * N && pieces.length > 0) {
+    window.showAch('puzzle_win', 'Мастер пазлов', '🧩');
+    if (N === 4) window.showAch('puzzle_fast', 'Космический интеллект', '🧠');
+    document.getElementById('moves').innerText = '🎉 Пазл идеально собран!';
+  }
+}
+
+function tracePiece(x, y, s, r, c, shape) {
+  ctx.beginPath();
+  if (shape === 'square') { ctx.rect(x, y, s, s); return; }
+  if (shape === 'round') { ctx.roundRect(x + 1, y + 1, s - 2, s - 2, 12); return; }
+
+  const t = s * 0.17;
+  const top = r === 0 ? 0 : -hEdges[r][c];
+  const right = c === N - 1 ? 0 : vEdges[r][c + 1];
+  const bottom = r === N - 1 ? 0 : hEdges[r + 1][c];
+  const left = c === 0 ? 0 : -vEdges[r][c];
+
+  ctx.moveTo(x, y);
+  // Верх
+  if (top !== 0) {
+    ctx.lineTo(x + s * 0.35, y);
+    ctx.arc(x + s * 0.5, y - top * t * 0.45, t, Math.PI, 0, top < 0);
+    ctx.lineTo(x + s * 0.65, y);
+  }
+  ctx.lineTo(x + s, y);
+  // Право
+  if (right !== 0) {
+    ctx.lineTo(x + s, y + s * 0.35);
+    ctx.arc(x + s + right * t * 0.45, y + s * 0.5, t, -Math.PI/2, Math.PI/2, right < 0);
+    ctx.lineTo(x + s, y + s * 0.65);
+  }
+  ctx.lineTo(x + s, y + s);
+  // Низ
+  if (bottom !== 0) {
+    ctx.lineTo(x + s * 0.65, y + s);
+    ctx.arc(x + s * 0.5, y + s + bottom * t * 0.45, t, 0, Math.PI, bottom < 0);
+    ctx.lineTo(x + s * 0.35, y + s);
+  }
+  ctx.lineTo(x, y + s);
+  // Лево
+  if (left !== 0) {
+    ctx.lineTo(x, y + s * 0.65);
+    ctx.arc(x - left * t * 0.45, y + s * 0.5, t, Math.PI/2, -Math.PI/2, left < 0);
+    ctx.lineTo(x, y + s * 0.35);
+  }
+  ctx.closePath();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const s = IMG_SIZE / N, shape = document.getElementById('shape-sel').value;
+
+  // Центральная рамка для сборки
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(BOARD_X, BOARD_Y, IMG_SIZE, IMG_SIZE);
+  if (showHint && curImg) {
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.drawImage(curImg, BOARD_X, BOARD_Y, IMG_SIZE, IMG_SIZE);
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(BOARD_X, BOARD_Y, IMG_SIZE, IMG_SIZE);
+
+  // Сначала примагниченные детали (без швов), затем свободные
+  const sorted = [...pieces].sort((a, b) => (a === drag ? 1 : b === drag ? -1 : a.locked ? -1 : 1));
+
+  sorted.forEach(p => {
+    const ox = p.x - p.c * s, oy = p.y - p.r * s;
+    ctx.save();
+    tracePiece(p.x, p.y, s, p.r, p.c, shape);
+    ctx.clip();
+    if (curImg) ctx.drawImage(curImg, ox, oy, IMG_SIZE, IMG_SIZE);
+    ctx.restore();
+
+    ctx.save();
+    tracePiece(p.x, p.y, s, p.r, p.c, shape);
+    ctx.strokeStyle = (p === drag) ? '#facc15' : (p.locked ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.75)');
+    ctx.lineWidth = (p === drag) ? 3 : 1.2;
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+cv.onpointerdown = e => {
+ const rect = cv.getBoundingClientRect(), s = IMG_SIZE / N;
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const p = pieces[i];
+    if (!p.locked && mx >= p.x - 10 && mx <= p.x + s + 10 && my >= p.y - 10 && my <= p.y + s + 10) {
+      drag = p; offX = mx - p.x; offY = my - p.y;
+      draw(); return;
+    }
+  }
+};
+
+cv.onpointermove = e => {
+  if (!drag) return;
+  const rect = cv.getBoundingClientRect();
+  drag.x = e.clientX - rect.left - offX;
+  drag.y = e.clientY - rect.top - offY;
+  draw();
+};
+
+window.onpointerup = () => {
+  if (!drag) return;
+  if (Math.hypot(drag.x - drag.tx, drag.y - drag.ty) < 24) {
+    drag.x = drag.tx; drag.y = drag.ty; drag.locked = true;
+    updateHud();
+  }
+  drag = null;
+  draw();
+};
+
+init();
+</script>
+</body>
+</html>
