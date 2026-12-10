@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Русский Авангард — Миротека</title>
+<style>
+  body { background:#faf6ee; color:#111; font-family:sans-serif; margin:0; overflow:hidden; user-select:none; }
+  .top { position:fixed; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; z-index:20; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  a.back { background:#111; color:#fff; text-decoration:none; padding:8px 13px; border-radius:10px; font-weight:bold; font-size:13px; }
+  .mode-sw { display:flex; gap:4px; background:#111; padding:4px; border-radius:11px; }
+  .m-btn { background:transparent; color:#ccc; border:none; padding:6px 11px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px; }
+  .m-btn.act { background:#facc15; color:#111; }
+  .bar { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:5px; flex-wrap:wrap; justify-content:center; background:#111; padding:8px 10px; border-radius:14px; z-index:20; max-width:96vw; }
+  button.tool { background:#1e293b; color:#fff; border:2px solid #475569; padding:6px 8px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:12px; }
+  button.tool.active { border-color:#38bdf8; background:#0c4a6e; }
+  canvas { display:block; cursor:crosshair; touch-action:none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="mode-sw">
+    <button class="m-btn act" id="btn-abs" onclick="setMode('abs')">🎵 Абстракционизм</button>
+    <button class="m-btn" id="btn-sup" onclick="setMode('sup')">⬛ Супрематизм</button>
+  </div>
+</div>
+
+<div class="bar" id="bar-abs">
+  <button class="tool active" id="str-abs" onclick="toggleStr()">🎸 Струна</button>
+  <button class="tool" onclick="spawnAbs('tri')">🔺 Треуг.</button>
+  <button class="tool" onclick="spawnAbs('cir')">🔵 Круг</button>
+  <button class="tool" onclick="spawnAbs('rec')">🟥 Квадр.</button>
+  <button class="tool" onclick="spawnAbs('moon')">🌙 Месяц</button>
+  <button class="tool" onclick="spawnAbs('star')">✴️ Звезда</button>
+  <button class="tool" onclick="spawnAbs('bub')">🫧 Пузырь</button>
+  <button class="tool" onclick="spawnAbs('drum')">🥁 Барабан</button>
+  <button class="tool" style="background:#f59e0b;color:#111" onclick="shootTri()">🚀 Выстрел</button>
+  <button class="tool" style="background:#2563eb" onclick="playAll()">🎶 Играть</button>
+  <button class="tool" style="background:#dc2626" onclick="clearCanvas()">🗑</button>
+</div>
+
+<div class="bar" id="bar-sup" style="display:none">
+  <button class="tool active" id="str-sup" onclick="toggleStr()">🎸 Струна</button>
+  <button class="tool" onclick="spawnSup('bsq')">⬛ Квадрат</button>
+  <button class="tool" onclick="spawnSup('cross')">✚ Крест</button>
+  <button class="tool" onclick="spawnSup('bar')">🟨 Полоса</button>
+  <button class="tool" onclick="spawnSup('trap')">🔷 Трапеция</button>
+  <button class="tool" onclick="spawnSup('bcir')">⚫ Круг</button>
+  <button class="tool" onclick="spawnWalker()">🚶 Человечек</button>
+  <button class="tool" style="background:#eab308;color:#111" onclick="sqMode=true;tone(110,'sine',0.8)">✨ Сбор</button>
+  <button class="tool" style="background:#dc2626" onclick="clearCanvas()">🗑</button>
+</div>
+
+<canvas id="c"></canvas>
+
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+
+let mode = 'abs', items = [], waves = [], strings = [], walkers = [], bullets = [];
+let actx = null, sqMode = false, strTool = true, dragStr = null;
+
+function showAch(id, title, icon) {
+  try {
+    let s = JSON.parse(localStorage.getItem('miroteka_ach') || '{}');
+    if (s[id]) return;
+    s[id] = true; localStorage.setItem('miroteka_ach', JSON.stringify(s));
+    const t = document.createElement('div');
+    t.innerHTML = `<span style="font-size:24px">${icon}</span><div><b style="color:#facc15;font-size:10px;display:block">ДОСТИЖЕНИЕ!</b><b style="color:#fff;font-size:13px">${title}</b></div>`;
+    t.style.cssText = 'position:fixed;top:20px;right:20px;background:#1e293b;border:2px solid #facc15;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;z-index:99;box-shadow:0 5px 15px #000;';
+    document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+  } catch(e) {}
+}
+
+function tone(freq, wave, dur = 0.45) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = wave; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.18, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  } catch(e) {}
+}
+
+function hitDrum(low) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(low ? 150 : 250, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(low ? 40 : 75, actx.currentTime + 0.18);
+    g.gain.setValueAtTime(0.35, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.18);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.18);
+    showAch('ava_drum', 'Ритм авангарда', '🥁');
+  } catch(e) {}
+}
+
+function toggleStr() {
+  strTool = !strTool;
+  document.getElementById('str-abs').classList.toggle('active', strTool);
+  document.getElementById('str-sup').classList.toggle('active', strTool);
+}
+
+function clearCanvas() { items = []; strings = []; waves = []; bullets = []; sqMode = false; }
+
+function setMode(m) {
+  mode = m; clearCanvas();
+  document.getElementById('btn-abs').classList.toggle('act', m === 'abs');
+  document.getElementById('btn-sup').classList.toggle('act', m === 'sup');
+  document.getElementById('bar-abs').style.display = m === 'abs' ? 'flex' : 'none';
+  document.getElementById('bar-sup').style.display = m === 'sup' ? 'flex' : 'none';
+  if (m === 'abs') { spawnAbs('tri'); spawnAbs('cir'); spawnAbs('drum'); }
+  else { spawnSup('bsq'); spawnSup('cross'); spawnWalker(); }
+}
+
+function spawnAbs(shape) {
+  const map = {
+    tri:{col:'#eab308',f:523,w:'sawtooth'}, cir:{col:'#2563eb',f:330,w:'sine'},
+    rec:{col:'#dc2626',f:147,w:'triangle'}, moon:{col:'#f97316',f:440,w:'sine'},
+    star:{col:'#9333ea',f:659,w:'triangle'}, bub:{col:'#38bdf8',f:784,w:'sine'}, drum:{col:'#991b1b',f:110,w:'sine'}
+  };
+  const p = map[shape];
+  const it = { shape, col:p.col, freq:p.f*(0.9+Math.random()*0.25), wave:p.w, x:100+Math.random()*(cv.width-200), y:100+Math.random()*(cv.height-220), vx:(Math.random()-0.5)*1.6, vy:(Math.random()-0.5)*1.6, s:28+Math.random()*18, ang:Math.random()*6, vang:(Math.random()-0.5)*0.02, pulse:0 };
+  items.push(it); ringItem(it);
+}
+
+function ringItem(it) {
+  if (it.shape === 'drum') hitDrum(it.s > 36);
+  else if (it.freq) tone(it.freq, it.wave);
+  it.pulse = 1; waves.push({ x:it.x, y:it.y, r:it.s, col:it.col, a:0.8 });
+  showAch('ava_kandinsky', 'Синестезия Кандинского', '🎵');
+}
+
+function playAll() {
+  items.forEach((it, i) => setTimeout(() => ringItem(it), i * 160));
+  strings.forEach((s, i) => setTimeout(() => pluck(s), (items.length + i) * 160));
+}
+
+function spawnSup(shape) {
+  sqMode = false;
+  const cols = { bsq:'#111', cross:'#dc2626', bar:'#eab308', trap:'#2563eb', bcir:'#111' };
+  items.push({ shape, col:cols[shape], x:100+Math.random()*(cv.width-200), y:100+Math.random()*(cv.height-220), vx:(Math.random()-0.5)*2.5, vy:(Math.random()-0.5)*2.5, s:34+Math.random()*20, ang:(Math.random()-0.5)*0.8, vang:(Math.random()-0.5)*0.015 });
+}
+
+function shootTri() {
+  const ang = -0.35 + (Math.random() - 0.5) * 0.6;
+  bullets.push({ x:70, y:cv.height - 130, vx:Math.cos(ang)*11, vy:Math.sin(ang)*11, ang, s:22, col:'#dc2626' });
+  tone(660, 'sawtooth', 0.14); showAch('ava_shooter', 'Супрематический снайпер', '🔺');
+}
+window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); shootTri(); } });
+
+function pluck(s) {
+  if (s.cool > 0) return;
+  s.amp = 20; s.cool = 14;
+  const len = Math.max(40, Math.hypot(s.x2 - s.x1, s.y2 - s.y1));
+  tone(Math.max(130, Math.min(880, 95000 / len)), 'triangle', 0.6);
+  showAch('ava_strings', 'Арфа авангарда', '🎸');
+}
+
+function distSeg(px, py, x1, y1, x2, y2) {
+  const l2 = (x2-x1)**2 + (y2-y1)**2;
+  if (!l2) return Math.hypot(px-x1, py-y1);
+  let t = Math.max(0, Math.min(1, ((px-x1)*(x2-x1) + (py-y1)*(y2-y1)) / l2));
+  return Math.hypot(px - (x1 + t*(x2-x1)), py - (y1 + t*(y2-y1)));
+}
+
+const PALS = [{h:'#111',l:'#dc2626',r:'#facc15'}, {h:'#dc2626',l:'#2563eb',r:'#fff'}, {h:'#facc15',l:'#111',r:'#dc2626'}];
+function spawnWalker() {
+  if (walkers.length >= 1) return;
+  const st = [{s:1.4,f:0.13,b:3,sc:1},{s:2.5,f:0.24,b:7,sc:0.9},{s:0.9,f:0.08,b:1,sc:1.1}][Math.floor(Math.random()*3)];
+  walkers.push({ x:45, spd:st.s, freq:st.f, bounce:st.b, scale:st.sc, phase:0, pal:PALS[Math.floor(Math.random()*3)], jump:0 });
+}
+setInterval(() => { if (!walkers.length && Math.random() < 0.7) spawnWalker(); }, 11000);
+
+cv.onpointerdown = e => {
+  const mx = e.clientX, my = e.clientY, fy = cv.height - 80;
+  for (let w of walkers) {
+    if (Math.abs(mx - w.x) < 26 && my > fy - 95) { w.jump = 25; tone(440, 'triangle', 0.2); showAch('ava_walkers', 'Спортсмены Малевича', '🚶'); return; }
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (Math.hypot(mx - it.x, my - it.y) < it.s + 16) {
+      if (it.shape === 'bub') { tone(980, 'sine', 0.12); waves.push({x:it.x,y:it.y,r:it.s,col:'#38bdf8',a:0.9}); items.splice(i, 1); }
+      else if (mode === 'abs') ringItem(it);
+      else { it.vx = (Math.random()-0.5)*8; it.vy = (Math.random()-0.5)*8; tone(220, 'triangle', 0.15); }
+      return;
+    }
+  }
+  if (strTool) dragStr = { x1:mx, y1:my, x2:mx, y2:my };
+};
+
+cv.onpointermove = e => {
+  if (dragStr) { dragStr.x2 = e.clientX; dragStr.y2 = e.clientY; return; }
+  strings.forEach(s => { if (distSeg(e.clientX, e.clientY, s.x1, s.y1, s.x2, s.y2) < 12) pluck(s); });
+};
+
+window.onpointerup = () => {
+  if (dragStr && Math.hypot(dragStr.x2 - dragStr.x1, dragStr.y2 - dragStr.y1) > 25) {
+    const ns = { ...dragStr, amp:0, phase:0, cool:0 };
+    strings.push(ns);
+    pluck(ns);
+  }
+  dragStr = null;
+};
+
+function loop() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const fy = cv.height - 80;
+
+  ctx.fillStyle = '#111';
+  ctx.fillRect(22, fy - 86, 42, 86);
+  ctx.fillRect(cv.width - 64, fy - 86, 42, 86);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(22, fy - 93, 48, 7);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(cv.width - 70, fy - 93, 48, 7);
+
+  walkers.forEach(w => {
+    w.x += w.spd;
+    w.phase += w.freq;
+    const sw = Math.sin(w.phase) * 0.45;
+    const bob = Math.abs(Math.cos(w.phase)) * w.bounce + w.jump;
+    if (w.jump > 0) w.jump = Math.max(0, w.jump - 1.5);
+
+    ctx.save();
+    ctx.translate(w.x, fy - bob);
+    ctx.scale(w.scale, w.scale);
+    ctx.fillStyle = '#111';
+    ctx.save(); ctx.translate(0, -30); ctx.rotate(sw); ctx.fillRect(-4, 0, 8, 30); ctx.restore();
+    ctx.save(); ctx.translate(0, -30); ctx.rotate(-sw); ctx.fillRect(-4, 0, 8, 30); ctx.restore();
+    ctx.fillStyle = w.pal.l; ctx.fillRect(-12, -60, 12, 32);
+    ctx.fillStyle = w.pal.r; ctx.fillRect(0, -60, 12, 32);
+    ctx.fillStyle = w.pal.h; ctx.beginPath(); ctx.ellipse(0, -72, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    if (w.x >= cv.width - 44) w.done = true;
+  });
+  walkers = walkers.filter(w => !w.done);
+
+  strings.forEach(s => {
+    if (s.cool > 0) s.cool--;
+    if (s.amp > 0.1) { s.phase += 0.9; s.amp *= 0.92; } else s.amp = 0;
+    const mx = (s.x1 + s.x2) / 2;
+    const my = (s.y1 + s.y2) / 2;
+    const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1) + Math.PI / 2;
+    const off = Math.sin(s.phase) * s.amp;
+
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(s.x1, s.y1);
+    ctx.quadraticCurveTo(mx + Math.cos(ang) * off, my + Math.sin(ang) * off, s.x2, s.y2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(s.x1, s.y1, 4, 0, Math.PI * 2);
+    ctx.arc(s.x2, s.y2, 4, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  if (dragStr) {
+    ctx.strokeStyle = 'rgba(17,17,17,0.4)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash(new Array(6, 6));
+    ctx.beginPath();
+    ctx.moveTo(dragStr.x1, dragStr.y1);
+    ctx.lineTo(dragStr.x2, dragStr.y2);
+    ctx.stroke();
+    ctx.setLineDash(new Array());
+  }
+
+  waves.forEach(w => {
+    w.r += 3.5;
+    w.a -= 0.025;
+    ctx.strokeStyle = w.col;
+    ctx.globalAlpha = Math.max(0, w.a);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  waves = waves.filter(w => w.a > 0);
+
+  items.forEach(it => {
+    if (sqMode) {
+      it.x += (cv.width / 2 - it.x) * 0.08;
+      it.y += (cv.height / 2 - it.y) * 0.08;
+      it.ang *= 0.9;
+    } else {
+      it.x += it.vx;
+      it.y += it.vy;
+      it.ang += it.vang;
+      if (it.x < 80 || it.x > cv.width - 80) it.vx *= -1;
+      if (it.y < 75 || it.y > fy - 45) it.vy *= -1;
+      strings.forEach(s => { if (distSeg(it.x, it.y, s.x1, s.y1, s.x2, s.y2) < it.s * 0.7) pluck(s); });
+    }
+    if (it.pulse > 0) it.pulse = Math.max(0, it.pulse - 0.05);
+
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(it.ang);
+    ctx.scale(1 + (it.pulse || 0) * 0.25, 1 + (it.pulse || 0) * 0.25);
+    ctx.fillStyle = it.col;
+
+    if (it.shape === 'bub') {
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath(); ctx.arc(0, 0, it.s, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-it.s * 0.3, -it.s * 0.3, it.s * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (it.shape === 'drum') {
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(-it.s, -it.s * 0.75, it.s * 2, it.s * 1.5);
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.arc(0, 0, it.s * 0.58, 0, Math.PI * 2); ctx.fill();
+    } else if (it.shape === 'cir' || it.shape === 'bcir') {
+      ctx.beginPath(); ctx.arc(0, 0, it.s, 0, Math.PI * 2); ctx.fill();
+    } else if (it.shape === 'tri') {
+      ctx.beginPath(); ctx.moveTo(0, -it.s * 1.2); ctx.lineTo(it.s * 1.1, it.s * 0.9); ctx.lineTo(-it.s * 1.1, it.s * 0.9); ctx.closePath(); ctx.fill();
+    } else if (it.shape === 'moon') {
+      ctx.beginPath(); ctx.arc(0, 0, it.s, 0.3, Math.PI * 1.7); ctx.arc(it.s * 0.45, 0, it.s * 0.8, Math.PI * 1.6, 0.4, true); ctx.closePath(); ctx.fill();
+    } else if (it.shape === 'star') {
+      ctx.beginPath();
+      for (let k = 0; k < 12; k++) {
+        const r = k % 2 === 0 ? it.s * 1.2 : it.s * 0.45;
+        const a = k * Math.PI / 6;
+        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath(); ctx.fill();
+    } else if (it.shape === 'trap') {
+      ctx.beginPath(); ctx.moveTo(-it.s * 0.7, -it.s * 0.8); ctx.lineTo(it.s * 0.7, -it.s * 0.8); ctx.lineTo(it.s * 1.2, it.s * 0.8); ctx.lineTo(-it.s * 1.2, it.s * 0.8); ctx.closePath(); ctx.fill();
+    } else if (it.shape === 'cross') {
+      ctx.fillRect(-it.s * 0.3, -it.s * 1.2, it.s * 0.6, it.s * 2.4);
+      ctx.fillRect(-it.s * 1.2, -it.s * 0.3, it.s * 2.4, it.s * 0.6);
+    } else if (it.shape === 'bar') {
+      ctx.fillRect(-it.s * 1.5, -it.s * 0.25, it.s * 3, it.s * 0.5);
+    } else {
+      ctx.fillRect(-it.s, -it.s, it.s * 2, it.s * 2);
+    }
+    ctx.restore();
+  });
+
+  bullets.forEach(b => {
+    b.x += b.vx;
+    b.y += b.vy;
+    strings.forEach(s => { if (distSeg(b.x, b.y, s.x1, s.y1, s.x2, s.y2) < 16) pluck(s); });
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (Math.hypot(b.x - it.x, b.y - it.y) < it.s + 14) {
+        if (it.shape === 'bub') {
+          tone(980, 'sine', 0.12);
+          waves.push({ x:it.x, y:it.y, r:it.s, col:'#38bdf8', a:0.9 });
+          items.splice(i, 1);
+        } else {
+          it.vx += b.vx * 0.25;
+          it.vy += b.vy * 0.25;
+          ringItem(it);
+        }
+        b.dead = true;
+        break;
+      }
+    }
+    const h = b.s * 0.866;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.ang + Math.PI / 2);
+    ctx.fillStyle = b.col;
+    ctx.beginPath();
+    ctx.moveTo(0, -h * 0.66);
+    ctx.lineTo(b.s * 0.5, h * 0.34);
+    ctx.lineTo(-b.s * 0.5, h * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+  bullets = bullets.filter(b => !b.dead && b.x < cv.width + 50 && b.y > -50 && b.y < cv.height + 50);
+
+  if (sqMode) {
+    ctx.fillStyle = '#111';
+    ctx.fillRect(cv.width / 2 - 110, cv.height / 2 - 110, 220, 220);
+  }
+  requestAnimationFrame(loop);
+}
+
+setMode('abs');
+loop();
+</script>
+</body>
+</html>
