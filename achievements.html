@@ -4,95 +4,73 @@
 <meta charset="UTF-8">
 <title>Достижения — Миротека</title>
 <style>
-  body { background:#0f172a; color:#f8fafc; font-family:'Segoe UI',sans-serif; margin:0; padding:25px; display:flex; flex-direction:column; align-items:center; }
-  .top { width:100%; max-width:720px; display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
-  a.back { background:#334155; color:#fff; text-decoration:none; padding:10px 16px; border-radius:10px; font-weight:bold; }
-  button.reset { background:#ef4444; color:#fff; border:none; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:bold; }
-  h1 { margin:0 0 8px; font-size:28px; }
-  .counter { color:#38bdf8; font-weight:bold; margin-bottom:24px; font-size:18px; }
-  .grid { width:100%; max-width:720px; display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; }
-  .card { background:#1e293b; border:2px solid #334155; border-radius:14px; padding:16px; display:flex; gap:14px; align-items:center; opacity:0.45; transition:.25s; }
-  .card.unlocked { opacity:1; border-color:#facc15; background:#1e293b; box-shadow:0 0 18px rgba(250,204,21,0.2); }
-  .icon { font-size:36px; min-width:48px; text-align:center; }
-  .info h3 { margin:0 0 4px; font-size:17px; color:#facc15; }
-  .card:not(.unlocked) .info h3 { color:#94a3b8; }
-  .info p { margin:0; font-size:13px; color:#cbd5e1; }
-  .badge { display:inline-block; margin-top:6px; font-size:11px; padding:3px 8px; border-radius:6px; background:#334155; }
-  .card.unlocked .badge { background:#15803d; color:#fff; }
+  body { background:#090d16; color:#fff; font-family:'Segoe UI',sans-serif; margin:0; padding:20px; display:flex; flex-direction:column; align-items:center; user-select:none; }
+  .top { width:100%; max-width:760px; display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:10px; flex-wrap:wrap; }
+  a.back { background:#1e293b; color:#fff; text-decoration:none; padding:10px 15px; border-radius:10px; font-weight:bold; border:2px solid #334155; }
+  .stat { background:#1e293b; border:2px solid #facc15; color:#facc15; padding:8px 16px; border-radius:10px; font-weight:bold; }
+  h1 { margin:0 0 16px; font-size:28px; color:#facc15; text-align:center; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:12px; width:100%; max-width:760px; }
+  .card { background:#111827; border:2px solid #334155; border-radius:14px; padding:14px; display:flex; gap:12px; align-items:center; opacity:0.45; filter:grayscale(1); transition:.2s; }
+  .card.unlocked { opacity:1; filter:none; border-color:#facc15; background:#1e293b; box-shadow:0 6px 18px rgba(250,204,21,0.18); }
+  .ico { font-size:34px; min-width:42px; text-align:center; }
+  .ttl { font-weight:bold; font-size:15px; color:#facc15; margin-bottom:4px; }
+  .dsc { font-size:12px; color:#cbd5e1; line-height:1.35; }
 </style>
 </head>
 <body>
-  <div class="top">
-    <a href="index.html" class="back">← В Миротеку</a>
-    <button class="reset" onclick="resetAch()">Сбросить прогресс</button>
-  </div>
-  <h1>🏆 Достижения Миротеки</h1>
-  <div class="counter" id="cnt">Открыто: 0 из 0</div>
-  <div class="grid" id="list"></div>
+<div class="top">
+  <a href="index.html" class="back">← В Миротеку</a>
+  <div class="stat" id="progress">Открыто: 0 / 0</div>
+</div>
+
+<h1>🏆 Книга достижений</h1>
+<div class="grid" id="list"></div>
 
 <script>
-const LIST = [
-  { id:'visit_home', icon:'🌍', title:'Добро пожаловать!', desc:'Впервые заглянуть в Миротеку' },
-  { id:'chess_surrender', icon:'🏳️', title:'Тактическое отступление', desc:'Нажать «Я сдаюсь» в Невозможных шахматах' },
-  { id:'chess_pawn', icon:'👑', title:'Несбывшаяся мечта', desc:'Дойти пешкой до края доски в Невозможных шахматах' },
-  { id:'chess_win', icon:'🤯', title:'Взломщик матрицы', desc:'Невероятным чудом съесть чёрного короля' },
-  { id:'sand_master', icon:'⛱', title:'Пляжный архитектор', desc:'Поиграть с песком и ракушками' },
-  { id:'stones_zen', icon:'🗻', title:'Мастер дзена', desc:'Собрать башню из камней' },
-  { id:'origami_fold', icon:'🦢', title:'Бумажный маг', desc:'Сложить фигурку в Оригами' },
-  { id:'fish_feeder', icon:'🐠', title:'Друг рыбок', desc:'Покормить рыбок в Аквариуме' },
-  { id:'apple_tree', icon:'🍎', title:'Садовод', desc:'Вырастить большую яблоню из маленького яблока' },
-  { id:'museum_guest', icon:'🏛', title:'Хранитель истории', desc:'Посетить Музей старой Windows' },
-  { id:'btn_chaos', icon:'💥', title:'Разрушитель кнопок', desc:'Нажать запретную кнопку 15 раз' },
-  { id:'btn_rebel', icon:'🔴', title:'Бунтарь', desc:'Нажать красную кнопку, хотя просили не нажимать' },
-  { id:'potion_brew', icon:'🧪', title:'Юный алхимик', desc:'Сварить своё первое зелье в Алхимии Хаоса' },
-  { id:'potion_boom', icon:'💣', title:'Взрывоопасный шеф', desc:'Взорвать котёл (подсказка: носок + перец + батарейка)' },
-  { id:'lift_13', icon:'💀', title:'Счастливчик №13', desc:'Попасть на проклятый 13-й этаж в Сломанном лифте' },
-  { id:'lift_help', icon:'🔔', title:'Алло, диспетчер?', desc:'Нажать кнопку вызова диспетчера в лифте' },
-  { id:'tv_repair', icon:'👊', title:'Мастер на все руки', desc:'Стукнуть по ретро-телевизору, чтобы настроить антенну' },
-  { id:'tv_15', icon:'📺', title:'Юбилейный зритель', desc:'Починить сигнал и посмотреть секретный 15-й канал Миротеки' },
-  { id:'dj_first', icon:'🎹', title:'Юный диджей', desc:'Сыграть свою первую 8-битную мелодию в DJ Пульте' },
-  { id:'dj_party', icon:'🎆', title:'Анти-Valve: Маэстро 16-го мира', desc:'Запустить праздничный салют в честь 16 миров Миротеки' },
+const LIST = new Array(
+  { id:'scale_micro', icon:'🔬', title:'Повелитель микромира', desc:'Дойти до самой маленькой частицы — нейтрино' },
+  { id:'scale_macro', icon:'🌌', title:'Край Вселенной', desc:'Отдалить масштаб до гигантской галактики IC 1101' },
+  { id:'dj_first', icon:'🎹', title:'Юный диджей', desc:'Сыграть свою первую 8-битную мелодию на Пианино' },
+  { id:'dj_party', icon:'🎆', title:'Анти-Valve: Маэстро', desc:'Запустить праздничный салют в DJ Пульте' },
+  { id:'lego_build', icon:'🧱', title:'Корабел Миротеки', desc:'Построить корабль в конструкторе лодок' },
+  { id:'lego_boom', icon:'💰', title:'Капитан сокровищ', desc:'Доплыть на своей лодке до сундука с золотом' },
   { id:'fw_first', icon:'🎆', title:'Пиротехник Миротеки', desc:'Запустить свой первый фейерверк в ночное небо' },
   { id:'fw_show', icon:'🚀', title:'Праздничный залп', desc:'Включить авто-шоу или запустить залп из 5 ракет' },
   { id:'jelly_tower', icon:'🍮', title:'Кондитер-высотник', desc:'Построить шаткую башню из 10 этажей желе' },
   { id:'jelly_fall', icon:'💥', title:'Сладкий плюх!', desc:'Уронить башню из желе' },
+  { id:'cap_robot', icon:'🤖', title:'Подозрительный робот', desc:'Провалить проверку капчи и вызвать подозрения' },
+  { id:'cap_human', icon:'🧠', title:'Настоящий человек', desc:'Пройти все 6 уровней абсурдной капчи' },
   { id:'domino_build', icon:'🀄', title:'Архитектор цепей', desc:'Выложить дорожку из 35 костяшек домино' },
-  { id:'domino_chain', icon:'💥', title:'Мастер цепной реакции', desc:'Уронить всю цепочку домино до последней костяшки' }
+  { id:'domino_chain', icon:'💥', title:'Мастер цепной реакции', desc:'Уронить всю цепочку домино до последней костяшки' },
+  { id:'book_reader', icon:'📖', title:'Книжный червь', desc:'Пролистать 10 страниц в Энциклопедии слов' },
+  { id:'book_secret', icon:'📜', title:'Тайный свиток', desc:'Найти редкую секретную страницу в книге' },
+  { id:'nft_mint', icon:'💎', title:'Создатель токена', desc:'Выпустить свой первый пиксельный NFT в сеть mironet.mt' },
+  { id:'nft_whale', icon:'🐋', title:'Крипто-кит MiroNet', desc:'Накопить 250 MR$ на продаже своих NFT' },
+  { id:'puzzle_win', icon:'🧩', title:'Мастер пазлов', desc:'Собрать свой первый пазл в Миротеке' },
+  { id:'puzzle_fast', icon:'🧠', title:'Космический интеллект', desc:'Собрать сложный пазл 4×4' },
+  { id:'kandinsky_visit', icon:'🏛', title:'Ценитель авангарда', desc:'Посетить музей объёмных фигур им. Кандинского' },
+  { id:'kandinsky_create', icon:'🖌', title:'3D-скульптор', desc:'Создать собственную фигуру в музее' },
+  { id:'kandinsky_4d', icon:'🌌', title:'Покоритель 4-го измерения', desc:'Открыть зал 4D или создать гиперкуб-тессеракт' },
+  { id:'kandinsky_5d', icon:'🌀', title:'Разум 5-го измерения', desc:'Открыть зал 5D или создать 5-мерный пентеракт' },
+  { id:'kandinsky_photo', icon:'📸', title:'Музейный фотограф', desc:'Сделать снимок своей скульптуры в 3D/4D/5D-музее' }
+);
 
-];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}'); } catch(e) {}
 
+const box = document.getElementById('list');
+let openCount = 0;
 
+LIST.forEach(a => {
+  const ok = !!saved[a.id];
+  if (ok) openCount++;
+  const d = document.createElement('div');
+  d.className = 'card' + (ok ? ' unlocked' : '');
+  d.innerHTML = `<div class="ico">${ok ? a.icon : '🔒'}</div><div><div class="ttl">${a.title}</div><div class="dsc">${a.desc}</div></div>`;
+  box.appendChild(d);
+});
 
-function render() {
-  const saved = JSON.parse(localStorage.getItem('miroteka_ach') || '{}');
-  const box = document.getElementById('list');
-  box.innerHTML = '';
-  let count = 0;
-  LIST.forEach(a => {
-    const ok = !!saved[a.id];
-    if(ok) count++;
-    box.innerHTML += `
-      <div class="card ${ok ? 'unlocked' : ''}">
-        <div class="icon">${ok ? a.icon : '🔒'}</div>
-        <div class="info">
-          <h3>${a.title}</h3>
-          <p>${a.desc}</p>
-          <span class="badge">${ok ? '✓ Получено' : 'Закрыто'}</span>
-        </div>
-      </div>`;
-  });
-  document.getElementById('cnt').innerText = `Открыто: ${count} из ${LIST.length}`;
-}
-
-function resetAch() {
-  if(confirm('Точно сбросить все полученные достижения?')) {
-    localStorage.removeItem('miroteka_ach');
-    render();
-  }
-}
-render();
+document.getElementById('progress').innerText = `Открыто: ${openCount} / ${LIST.length}`;
 </script>
 </body>
-
-    
 </html>
